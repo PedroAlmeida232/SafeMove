@@ -1,8 +1,8 @@
 import { Layers, Navigation } from 'lucide-react-native';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, hairline, radii, shadows } from '../../theme/tokens';
-import { Touchable } from '../Pressable';
+import { colors, shadows } from '../../theme/tokens';
+import { PressableScale } from '../Pressable';
 
 type Props = {
   onCenter: () => void;
@@ -10,51 +10,45 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Coluna branca de 44 px com os botões "centralizar" e "camadas". */
+/** Botões redondos flutuantes do mapa: centralizar e (opcional) camadas. */
 export function MapButtons({ onCenter, onLayers, style }: Props) {
   return (
     <View style={[styles.column, style]}>
-      <Touchable
+      {onLayers ? (
+        <PressableScale
+          onPress={onLayers}
+          scaleTo={0.92}
+          style={styles.button}
+          accessibilityRole="button"
+          accessibilityLabel="Camadas do mapa"
+        >
+          <Layers size={20} color={colors.label} strokeWidth={2.2} />
+        </PressableScale>
+      ) : null}
+      <PressableScale
         onPress={onCenter}
+        scaleTo={0.92}
         style={styles.button}
         accessibilityRole="button"
         accessibilityLabel="Centralizar na minha localização"
       >
-        <Navigation size={20} color={colors.blue} strokeWidth={2} />
-      </Touchable>
-      {onLayers ? (
-        <>
-          <View style={styles.separator} />
-          <Touchable
-            onPress={onLayers}
-            style={styles.button}
-            accessibilityRole="button"
-            accessibilityLabel="Camadas do mapa"
-          >
-            <Layers size={20} color={colors.blue} strokeWidth={2} />
-          </Touchable>
-        </>
-      ) : null}
+        <Navigation size={20} color={colors.blue} strokeWidth={2.2} fill={colors.blue} />
+      </PressableScale>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   column: {
-    width: 44,
-    backgroundColor: colors.background,
-    borderRadius: radii.mapButtons,
-    boxShadow: shadows.floating,
+    gap: 10,
   },
   button: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  separator: {
-    height: hairline,
-    backgroundColor: colors.separator,
-    marginHorizontal: 8,
+    boxShadow: shadows.floating,
   },
 });

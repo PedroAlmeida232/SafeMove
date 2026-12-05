@@ -6,7 +6,7 @@ import { Text } from './Text';
 
 type Props = {
   children: ReactNode;
-  /** Título da seção (em cima, cinza). */
+  /** Título da seção (em cima, em negrito, sem caixa alta). */
   header?: string;
   /** Texto de rodapé da seção (embaixo, cinza). */
   footer?: string;
@@ -15,14 +15,14 @@ type Props = {
   separatorInset?: number;
 };
 
-/** Lista agrupada no estilo Ajustes do iOS. */
+/** Lista agrupada: um bloco cinza arredondado com separadores finos. */
 export function GroupedList({ children, header, footer, style, separatorInset = spacing.rowPadding }: Props) {
   const itens = Children.toArray(children).filter(isValidElement);
   return (
     <View style={style}>
       {header ? (
-        <Text variant="caption" color={colors.secondaryLabel} style={styles.header}>
-          {header.toUpperCase()}
+        <Text variant="sectionTitle" style={styles.header} accessibilityRole="header">
+          {header}
         </Text>
       ) : null}
       <View style={styles.group}>
@@ -53,11 +53,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.separator,
   },
   header: {
-    paddingHorizontal: spacing.rowPadding,
-    marginBottom: 6,
+    paddingHorizontal: 4,
+    marginBottom: 10,
   },
   footer: {
     paddingHorizontal: spacing.rowPadding,
-    marginTop: 6,
+    marginTop: 8,
   },
 });

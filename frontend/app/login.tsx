@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useRef, useState, type ComponentProps } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,24 +9,32 @@ import { recuperarSenha } from '../src/api/hooks';
 import { useAuth } from '../src/auth/AuthProvider';
 import { AppLogo } from '../src/components/AppLogo';
 import { PrimaryButton, TextButton } from '../src/components/Buttons';
-import { GroupedList } from '../src/components/GroupedList';
+import { SegmentedControl } from '../src/components/SegmentedControl';
 import { Text } from '../src/components/Text';
 import { abrirLink, URL_PRIVACIDADE } from '../src/config/links';
-import { colors, spacing, type as typography } from '../src/theme/tokens';
+import { colors, radii, spacing, type as typography } from '../src/theme/tokens';
 
 type Modo = 'entrar' | 'criar';
 
+const MODOS: { value: Modo; label: string }[] = [
+  { value: 'entrar', label: 'Entrar' },
+  { value: 'criar', label: 'Criar conta' },
+];
+
 function Campo(props: ComponentProps<typeof TextInput> & { label: string }) {
   const { label, ...rest } = props;
+  const [foco, setFoco] = useState(false);
   return (
     <View style={styles.campo}>
-      <Text variant="body" style={styles.campoLabel}>
+      <Text variant="captionStrong" color={colors.secondaryLabel} style={styles.campoLabel}>
         {label}
       </Text>
       <TextInput
         placeholderTextColor={colors.tertiary}
-        style={styles.input}
+        style={[styles.input, foco && styles.inputFoco]}
         accessibilityLabel={label}
+        onFocus={() => setFoco(true)}
+        onBlur={() => setFoco(false)}
         {...rest}
       />
     </View>
@@ -95,113 +104,119 @@ export default function LoginScreen() {
     }
   };
 
+  const fechar = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <StatusBar style="light" />
       <ScrollView
-        style={styles.flex}
-        contentContainerStyle={[styles.conteudo, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}
+        style={styles.fundo}
+        contentContainerStyle={styles.rolagem}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.fechar}>
-          <TextButton title="Agora não" weight="regular" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-        </View>
-
-        <View style={styles.marca}>
-          <AppLogo size={72} />
-          <Text variant="largeTitle" accessibilityRole="header" style={styles.titulo}>
+        <View style={[styles.hero, { paddingTop: insets.top + 16 }]}>
+          <View style={styles.fechar}>
+            <TextButton title="Agora não" weight="regular" color={colors.white} onPress={fechar} />
+          </View>
+          <AppLogo variant="glyph" size={64} color={colors.white} />
+          <Text variant="display" color={colors.white} accessibilityRole="header" style={styles.titulo}>
             SafeMove
           </Text>
-          <Text variant="secondary" color={colors.secondaryLabel} style={styles.subtitulo}>
+          <Text variant="body" color="rgba(255,255,255,0.9)" style={styles.subtitulo}>
             {criando
               ? 'Crie sua conta para registrar ocorrências e ajudar quem passa por São Paulo.'
               : next === '/reportar'
                 ? 'Entre para registrar uma ocorrência.'
-                : 'Entre para registrar e confirmar ocorrências.'}
+                : 'Saiba o risco do caminho antes de sair. Entre para registrar e confirmar ocorrências.'}
           </Text>
         </View>
 
-        <GroupedList separatorInset={spacing.rowPadding}>
-          {criando ? (
+        <View style={[styles.formulario, { paddingBottom: insets.bottom + 24 }]}>
+          <SegmentedControl
+            options={MODOS}
+            value={modo}
+            onChange={(m) => {
+              setErro(null);
+              setModo(m);
+            }}
+            accessibilityLabel="Entrar ou criar conta"
+          />
+
+          <View style={styles.campos}>
+            {criando ? (
+              <Campo
+                label="Nome"
+                value={nome}
+                onChangeText={setNome}
+                placeholder="Seu nome"
+                autoComplete="name"
+                textContentType="name"
+                returnKeyType="next"
+                onSubmitEditing={() => emailRef.current?.focus()}
+              />
+            ) : null}
             <Campo
-              label="Nome"
-              value={nome}
-              onChangeText={setNome}
-              placeholder="Seu nome"
-              autoComplete="name"
-              textContentType="name"
+              ref={emailRef}
+              label="E-mail"
+              value={email}
+              onChangeText={setEmail}
+              placeholder="voce@email.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+              textContentType="emailAddress"
               returnKeyType="next"
-              onSubmitEditing={() => emailRef.current?.focus()}
+              onSubmitEditing={() => senhaRef.current?.focus()}
             />
-          ) : null}
-          <Campo
-            ref={emailRef}
-            label="E-mail"
-            value={email}
-            onChangeText={setEmail}
-            placeholder="voce@email.com"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
-            textContentType="emailAddress"
-            returnKeyType="next"
-            onSubmitEditing={() => senhaRef.current?.focus()}
-          />
-          <Campo
-            ref={senhaRef}
-            label="Senha"
-            value={senha}
-            onChangeText={setSenha}
-            placeholder={criando ? 'Mínimo de 6 caracteres' : 'Obrigatória'}
-            secureTextEntry
-            autoComplete={criando ? 'new-password' : 'current-password'}
-            textContentType={criando ? 'newPassword' : 'password'}
-            returnKeyType="go"
-            onSubmitEditing={enviar}
-          />
-        </GroupedList>
+            <Campo
+              ref={senhaRef}
+              label="Senha"
+              value={senha}
+              onChangeText={setSenha}
+              placeholder={criando ? 'Mínimo de 6 caracteres' : 'Sua senha'}
+              secureTextEntry
+              autoComplete={criando ? 'new-password' : 'current-password'}
+              textContentType={criando ? 'newPassword' : 'password'}
+              returnKeyType="go"
+              onSubmitEditing={enviar}
+            />
+          </View>
 
-        {erro ? (
-          <Text variant="secondary" color={colors.redText} style={styles.erro} accessibilityLiveRegion="polite">
-            {erro}
-          </Text>
-        ) : null}
-
-        {USE_MOCK ? (
-          <Text variant="caption" color={colors.secondaryLabel} style={styles.demo}>
-            Modo demonstração: qualquer e-mail e senha com 6+ caracteres funcionam.
-          </Text>
-        ) : null}
-
-        <PrimaryButton
-          title={criando ? 'Criar conta' : 'Entrar'}
-          onPress={enviar}
-          loading={enviando}
-          style={styles.botao}
-        />
-        <TextButton
-          title={criando ? 'Já tenho conta' : 'Criar conta'}
-          onPress={() => {
-            setErro(null);
-            setModo(criando ? 'entrar' : 'criar');
-          }}
-          style={styles.alternar}
-        />
-        {criando ? (
-          <Text variant="caption" color={colors.secondaryLabel} style={styles.termos}>
-            Ao criar a conta, você concorda com a{' '}
-            <Text
-              variant="caption"
-              color={colors.accent}
-              onPress={() => abrirLink(URL_PRIVACIDADE)}
-              accessibilityRole="link"
-            >
-              Política de Privacidade
+          {erro ? (
+            <Text variant="secondary" color={colors.redText} style={styles.erro} accessibilityLiveRegion="polite">
+              {erro}
             </Text>
-            .
-          </Text>
-        ) : (
-          <TextButton title="Esqueci minha senha" weight="regular" onPress={esqueciSenha} style={styles.alternar} />
-        )}
+          ) : null}
+
+          {USE_MOCK ? (
+            <Text variant="caption" color={colors.secondaryLabel} style={styles.demo}>
+              Modo demonstração: qualquer e-mail e senha com 6+ caracteres funcionam.
+            </Text>
+          ) : null}
+
+          <PrimaryButton
+            title={criando ? 'Criar conta' : 'Entrar'}
+            onPress={enviar}
+            loading={enviando}
+            style={styles.botao}
+          />
+          {criando ? (
+            <Text variant="caption" color={colors.secondaryLabel} style={styles.termos}>
+              Ao criar a conta, você concorda com a{' '}
+              <Text
+                variant="captionStrong"
+                color={colors.accent}
+                onPress={() => abrirLink(URL_PRIVACIDADE)}
+                accessibilityRole="link"
+              >
+                Política de Privacidade
+              </Text>
+              .
+            </Text>
+          ) : (
+            <TextButton title="Esqueci minha senha" weight="regular" onPress={esqueciSenha} style={styles.alternar} />
+          )}
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -210,52 +225,69 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.accent,
   },
-  conteudo: {
-    paddingHorizontal: spacing.gutter,
+  fundo: {
+    flex: 1,
+    backgroundColor: colors.accent,
+  },
+  rolagem: {
     flexGrow: 1,
   },
-  fechar: {
-    position: 'absolute',
-    top: 8,
-    right: spacing.gutter,
-    zIndex: 1,
+  hero: {
+    paddingHorizontal: spacing.gutter + 4,
+    paddingBottom: 36,
   },
-  marca: {
-    alignItems: 'center',
-    marginTop: 24,
-    marginBottom: 32,
+  fechar: {
+    alignSelf: 'flex-end',
+    marginBottom: 12,
+    marginRight: -4,
   },
   titulo: {
-    marginTop: 16,
+    marginTop: 18,
   },
   subtitulo: {
-    textAlign: 'center',
-    marginTop: 6,
-    paddingHorizontal: 24,
+    marginTop: 8,
+    maxWidth: 340,
+  },
+  formulario: {
+    flexGrow: 1,
+    backgroundColor: colors.background,
+    borderTopLeftRadius: radii.sheet,
+    borderTopRightRadius: radii.sheet,
+    paddingHorizontal: spacing.gutter,
+    paddingTop: 24,
+  },
+  campos: {
+    marginTop: 20,
+    gap: 14,
   },
   campo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: spacing.rowMinHeight,
-    paddingHorizontal: spacing.rowPadding,
+    gap: 6,
   },
   campoLabel: {
-    width: 72,
+    paddingHorizontal: 4,
   },
   input: {
     ...typography.body,
-    flex: 1,
+    height: 54,
+    borderRadius: radii.field,
+    backgroundColor: colors.groupedBg,
+    paddingHorizontal: 16,
     color: colors.label,
-    paddingVertical: 12,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  inputFoco: {
+    borderColor: colors.accent,
+    backgroundColor: colors.background,
   },
   erro: {
-    marginTop: 12,
+    marginTop: 14,
     textAlign: 'center',
   },
   demo: {
-    marginTop: 12,
+    marginTop: 14,
     textAlign: 'center',
   },
   botao: {
@@ -267,7 +299,7 @@ const styles = StyleSheet.create({
   },
   termos: {
     textAlign: 'center',
-    marginTop: 12,
+    marginTop: 14,
     paddingHorizontal: 16,
   },
 });

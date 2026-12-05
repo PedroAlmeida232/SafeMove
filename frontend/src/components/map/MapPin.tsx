@@ -31,7 +31,10 @@ export function useTracksViewChanges(deps: readonly unknown[]): boolean {
   return track;
 }
 
-/** Pino circular de 30 px com borda branca de 2.5, sombra e ícone branco. */
+/**
+ * Pino em losango, como as placas de advertência de trânsito: quadrado
+ * arredondado girado 45°, borda branca e ícone sempre de pé.
+ */
 export const MapPin = memo(function MapPin({
   coordinate,
   color,
@@ -53,7 +56,9 @@ export const MapPin = memo(function MapPin({
     >
       <View style={styles.hit}>
         <View style={[styles.pin, { backgroundColor: color }, selected && styles.selected]}>
-          <Icone size={selected ? 18 : 15} color={colors.white} strokeWidth={2.2} />
+          <View style={styles.desgira}>
+            <Icone size={selected ? 18 : 14} color={colors.white} strokeWidth={2.4} />
+          </View>
         </View>
       </View>
     </Marker>
@@ -68,18 +73,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pin: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 26,
+    height: 26,
+    borderRadius: 7,
     borderWidth: 2.5,
     borderColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
     boxShadow: shadows.pin,
+    transform: [{ rotate: '45deg' }],
   },
   selected: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    borderWidth: 3,
+  },
+  desgira: {
+    transform: [{ rotate: '-45deg' }],
   },
 });

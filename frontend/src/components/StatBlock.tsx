@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { colors, radii } from '../theme/tokens';
+import { colors, hairline, radii } from '../theme/tokens';
 import { Text } from './Text';
 
 type Props = {
@@ -33,22 +33,41 @@ export function StatBlock({ value, label, color = colors.label, suffix }: Props)
   );
 }
 
+/** Faixa única com as estatísticas lado a lado, separadas por fios verticais. */
 export function StatRow({ children }: { children: ReactNode }) {
-  return <View style={styles.row}>{children}</View>;
+  const itens = Children.toArray(children).filter(isValidElement);
+  return (
+    <View style={styles.wrap}>
+      <View style={styles.row}>
+        {itens.map((item, i) => (
+          <Fragment key={item.key ?? i}>
+            {i > 0 ? <View style={styles.divisor} /> : null}
+            {item}
+          </Fragment>
+        ))}
+      </View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
+  wrap: {
+    paddingHorizontal: 20,
+  },
   row: {
     flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 16,
+    backgroundColor: colors.groupedBg,
+    borderRadius: radii.grouped,
+    paddingVertical: 14,
+  },
+  divisor: {
+    width: hairline * 2,
+    backgroundColor: colors.separator,
+    marginVertical: 4,
   },
   block: {
     flex: 1,
-    backgroundColor: colors.groupedBg,
-    borderRadius: radii.grouped,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
   },
   valueRow: {
     flexDirection: 'row',

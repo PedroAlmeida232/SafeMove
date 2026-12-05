@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Camera, Flag, MapPin, X } from 'lucide-react-native';
+import { Camera, Eye, Flag, MapPin, Route, X } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { ActionSheetIOS, Alert, Platform, StyleSheet, View } from 'react-native';
 
@@ -45,16 +45,16 @@ function Cabecalho({
     <View style={styles.header}>
       {tile}
       <View style={styles.headerTexts}>
-        <Text variant="bodyStrong" numberOfLines={2}>
+        <Text variant="sheetTitle" numberOfLines={2} accessibilityRole="header">
           {titulo}
         </Text>
-        <Text variant="caption" color={colors.secondaryLabel} numberOfLines={2}>
+        <Text variant="secondary" color={colors.secondaryLabel} numberOfLines={2} style={styles.headerSub}>
           {subtitulo}
         </Text>
       </View>
       <Touchable onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel="Fechar">
         <View style={styles.closeCircle}>
-          <X size={15} color={colors.secondaryLabel} strokeWidth={2.4} />
+          <X size={16} color={colors.label} strokeWidth={2.6} />
         </View>
       </Touchable>
     </View>
@@ -135,7 +135,7 @@ function DetalheOcorrencia({ item, onClose }: { item: Ocorrencia; onClose: () =>
       <Cabecalho
         tile={<IconTile icon={meta.icone} color={meta.cor} size="large" />}
         titulo={meta.rotulo}
-        subtitulo={`${haQuantoTempo(item.criadoEm)} · ${confirmacoesTexto}`}
+        subtitulo={`Reportada ${haQuantoTempo(item.criadoEm)}, ${confirmacoesTexto.toLowerCase()}`}
         onClose={onClose}
       />
       {item.descricao ? (
@@ -155,6 +155,7 @@ function DetalheOcorrencia({ item, onClose }: { item: Ocorrencia; onClose: () =>
       ) : (
         <PrimaryButton
           title="Eu também vi"
+          icon={Eye}
           onPress={euTambemVi}
           loading={confirmar.isPending}
           style={styles.button}
@@ -186,8 +187,8 @@ function DetalheIncidente({ item, onClose }: { item: Incidente; onClose: () => v
     <View>
       <Cabecalho
         tile={<IconTile icon={ICONE_INCIDENTE[item.categoria]} color={corIncidente(item)} size="large" />}
-        titulo={item.via ? `${rotuloCategoria(item.categoria)} · ${item.via}` : rotuloCategoria(item.categoria)}
-        subtitulo={partes.join(' · ')}
+        titulo={item.via ? `${rotuloCategoria(item.categoria)} na ${item.via}` : rotuloCategoria(item.categoria)}
+        subtitulo={partes.join(', ')}
         onClose={onClose}
       />
       {item.descricao ? (
@@ -231,6 +232,7 @@ function DetalheLugar({
       />
       <PrimaryButton
         title="Planejar rota até aqui"
+        icon={Route}
         style={styles.button}
         onPress={() =>
           router.navigate({
@@ -272,9 +274,13 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 16,
-    paddingRight: 6,
-    gap: 12,
+    paddingLeft: 20,
+    paddingRight: 10,
+    paddingTop: 2,
+    gap: 14,
+  },
+  headerSub: {
+    marginTop: 2,
   },
   headerTexts: {
     flex: 1,
@@ -286,24 +292,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   closeCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: colors.groupedBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   descricao: {
-    paddingHorizontal: 16,
-    marginTop: 12,
+    marginHorizontal: 20,
+    marginTop: 16,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: colors.groupedBg,
+    overflow: 'hidden',
   },
   feedback: {
-    paddingHorizontal: 16,
-    marginTop: 12,
+    paddingHorizontal: 20,
+    marginTop: 14,
   },
   button: {
-    marginHorizontal: 16,
-    marginTop: 16,
+    marginHorizontal: 20,
+    marginTop: 18,
   },
   denunciar: {
     flexDirection: 'row',

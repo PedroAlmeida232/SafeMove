@@ -7,18 +7,22 @@ import { Text } from './Text';
 type Props = {
   title: string;
   subtitle?: string;
-  /** Tile grande à esquerda (telas 03 e 04). */
+  /** Tile grande à esquerda. */
   tile?: ReactNode;
   right?: ReactNode;
+  /** Etiqueta acima do título (ex.: classificação da rota). */
+  tag?: ReactNode;
+  size?: 'regular' | 'large';
 };
 
-/** Título de sheet 22/700 com subtítulo secundário. */
-export function SheetHeader({ title, subtitle, tile, right }: Props) {
+/** Cabeçalho de sheet: tile, título forte e subtítulo secundário. */
+export function SheetHeader({ title, subtitle, tile, right, tag, size = 'regular' }: Props) {
   return (
     <View style={styles.row}>
       {tile ? <View style={styles.tile}>{tile}</View> : null}
       <View style={styles.texts}>
-        <Text variant="sheetTitle" accessibilityRole="header">
+        {tag ? <View style={styles.tag}>{tag}</View> : null}
+        <Text variant={size === 'large' ? 'title' : 'sheetTitle'} accessibilityRole="header">
           {title}
         </Text>
         {subtitle ? (
@@ -36,16 +40,19 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    marginBottom: 16,
+    paddingHorizontal: 20,
+    marginBottom: 18,
   },
   tile: {
-    marginRight: 12,
+    marginRight: 14,
   },
   texts: {
     flex: 1,
   },
+  tag: {
+    marginBottom: 8,
+  },
   subtitle: {
-    marginTop: 2,
+    marginTop: 3,
   },
 });

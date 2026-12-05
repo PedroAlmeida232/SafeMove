@@ -6,8 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { mensagemDeErro } from '../../src/api/client';
 import { useAuth } from '../../src/auth/AuthProvider';
+import Constants from 'expo-constants';
+
+import { AppLogo } from '../../src/components/AppLogo';
 import { Avatar } from '../../src/components/Avatar';
-import { PrimaryButton } from '../../src/components/Buttons';
+import { PressableScale } from '../../src/components/Pressable';
 import { GroupedList } from '../../src/components/GroupedList';
 import { IconTile } from '../../src/components/IconTile';
 import { Row } from '../../src/components/Row';
@@ -15,10 +18,14 @@ import { ErrorState, Loading, Skeleton } from '../../src/components/StateViews';
 import { Text } from '../../src/components/Text';
 import { abrirLink, EMAIL_SUPORTE, escreverParaSuporte, URL_PRIVACIDADE } from '../../src/config/links';
 import { useIdentidade } from '../../src/hooks/useIdentidade';
-import { colors, spacing } from '../../src/theme/tokens';
+import { useEspacoTabBar } from '../../src/hooks/useMapaBottom';
+import { colors, radii, spacing } from '../../src/theme/tokens';
+
+const VERSAO = Constants.expoConfig?.version ?? '1.0.0';
 
 export default function PerfilScreen() {
   const insets = useSafeAreaInsets();
+  const espacoTabBar = useEspacoTabBar();
   const { carregando, sair, excluirConta } = useAuth();
   const [excluindo, setExcluindo] = useState(false);
   const { logado, nome, email, iniciais, perfil } = useIdentidade();
@@ -55,7 +62,7 @@ export default function PerfilScreen() {
     );
 
   const sobre = (
-    <GroupedList header="Sobre" style={styles.lista} separatorInset={56}>
+    <GroupedList header="Sobre o SafeMove" style={styles.lista} separatorInset={64}>
       <Row
         title="Política de privacidade"
         left={<IconTile icon={ShieldCheck} color={colors.blue} />}
@@ -75,47 +82,60 @@ export default function PerfilScreen() {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={[styles.conteudo, { paddingTop: insets.top + 12 }]}
+      contentContainerStyle={[styles.conteudo, { paddingTop: insets.top + 20, paddingBottom: espacoTabBar + 16 }]}
     >
-      <Text variant="largeTitle" accessibilityRole="header">
+      <Text variant="display" accessibilityRole="header">
         Perfil
       </Text>
 
       {carregando ? (
         <Loading />
       ) : !logado ? (
-        <View style={styles.anonimo}>
-          <Avatar initials="" size={88} />
-          <Text variant="bodyStrong" style={styles.nome}>
-            Você não entrou
-          </Text>
-          <Text variant="secondary" color={colors.secondaryLabel} style={styles.centro}>
-            Entre para registrar ocorrências e confirmar o que outras pessoas viram.
-          </Text>
-          <PrimaryButton title="Entrar" onPress={() => router.push('/login')} style={styles.entrar} />
+        <>
+          <View style={styles.convite}>
+            <AppLogo variant="glyph" size={56} color={colors.white} />
+            <Text variant="title" color={colors.white} style={styles.conviteTitulo}>
+              Ajude quem passa pelo mesmo caminho
+            </Text>
+            <Text variant="secondary" color="rgba(255,255,255,0.86)" style={styles.conviteTexto}>
+              Entre para registrar ocorrências e confirmar o que outras pessoas viram.
+            </Text>
+            <PressableScale
+              onPress={() => router.push('/login')}
+              style={styles.conviteBotao}
+              accessibilityRole="button"
+              accessibilityLabel="Entrar"
+            >
+              <Text variant="bodyStrong" color={colors.accent}>
+                Entrar
+              </Text>
+            </PressableScale>
+          </View>
           {sobre}
-        </View>
+        </>
       ) : (
         <>
           <View style={styles.cabecalho}>
-            <Avatar initials={iniciais} size={88} />
-            {perfil.isPending && !nome ? (
-              <>
-                <Skeleton width={160} height={22} style={styles.nome} />
-                <Skeleton width={200} height={15} style={styles.gap} />
-              </>
-            ) : (
-              <>
-                <Text variant="sheetTitle" style={styles.nome}>
-                  {nome ?? 'Usuário SafeMove'}
-                </Text>
-                {email ? (
-                  <Text variant="secondary" color={colors.secondaryLabel} style={styles.gap}>
-                    {email}
+            <Avatar initials={iniciais} size={72} />
+            <View style={styles.flex}>
+              {perfil.isPending && !nome ? (
+                <>
+                  <Skeleton width={160} height={22} />
+                  <Skeleton width={200} height={15} style={styles.gap} />
+                </>
+              ) : (
+                <>
+                  <Text variant="title" numberOfLines={2}>
+                    {nome ?? 'Usuário SafeMove'}
                   </Text>
-                ) : null}
-              </>
-            )}
+                  {email ? (
+                    <Text variant="secondary" color={colors.secondaryLabel} style={styles.gap} numberOfLines={1}>
+                      {email}
+                    </Text>
+                  ) : null}
+                </>
+              )}
+            </View>
           </View>
 
           {perfil.isError ? (
@@ -125,18 +145,17 @@ export default function PerfilScreen() {
             />
           ) : null}
 
-          <GroupedList style={styles.lista} separatorInset={56}>
-            <Row
-              title="Sair"
-              titleColor={colors.redText}
-              left={<IconTile icon={LogOut} color={colors.red} />}
-              onPress={confirmarSaida}
-            />
+          <GroupedList header="Conta" style={styles.lista} separatorInset={64}>
+            <Row title="Sair" left={<IconTile icon={LogOut} color={colors.gray} />} onPress={confirmarSaida} />
           </GroupedList>
 
           {sobre}
 
-          <GroupedList style={styles.lista} separatorInset={56}>
+          <GroupedList
+            style={styles.lista}
+            separatorInset={64}
+            footer="Apaga seus dados de cadastro e encerra a sessão. Não dá para desfazer."
+          >
             <Row
               title="Excluir conta"
               titleColor={colors.redText}
@@ -148,6 +167,13 @@ export default function PerfilScreen() {
           </GroupedList>
         </>
       )}
+
+      <View style={styles.assinatura} accessible accessibilityLabel={`SafeMove, versão ${VERSAO}`}>
+        <AppLogo size={28} />
+        <Text variant="caption" color={colors.secondaryLabel}>
+          SafeMove {VERSAO}, feito em São Paulo
+        </Text>
+      </View>
     </ScrollView>
   );
 }
@@ -157,36 +183,51 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  flex: {
+    flex: 1,
+  },
   conteudo: {
     paddingHorizontal: spacing.gutter,
-    paddingBottom: 32,
   },
   cabecalho: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 16,
     marginTop: 24,
-    marginBottom: 28,
+    marginBottom: 12,
   },
-  anonimo: {
+  convite: {
+    marginTop: 24,
+    padding: 24,
+    borderRadius: radii.card,
+    backgroundColor: colors.accent,
+    overflow: 'hidden',
+  },
+  conviteTitulo: {
+    marginTop: 18,
+  },
+  conviteTexto: {
+    marginTop: 8,
+  },
+  conviteBotao: {
+    marginTop: 22,
+    height: 52,
+    borderRadius: radii.button,
+    backgroundColor: colors.white,
     alignItems: 'center',
-    marginTop: 48,
-  },
-  nome: {
-    marginTop: 14,
+    justifyContent: 'center',
   },
   gap: {
     marginTop: 4,
   },
-  centro: {
-    textAlign: 'center',
-    marginTop: 6,
-    paddingHorizontal: 16,
-  },
-  entrar: {
-    alignSelf: 'stretch',
-    marginTop: 24,
-  },
   lista: {
-    marginTop: 8,
-    alignSelf: 'stretch',
+    marginTop: 28,
+  },
+  assinatura: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    marginTop: 40,
   },
 });

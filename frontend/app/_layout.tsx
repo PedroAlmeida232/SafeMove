@@ -1,9 +1,18 @@
+import {
+  Overpass_400Regular,
+  Overpass_500Medium,
+  Overpass_600SemiBold,
+  Overpass_700Bold,
+  Overpass_800ExtraBold,
+  Overpass_900Black,
+  useFonts,
+} from '@expo-google-fonts/overpass';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -37,6 +46,19 @@ function MonitorDeRota() {
 
 export default function RootLayout() {
   const [queryClient] = useState(criarQueryClient);
+  // Overpass: tipografia de placa de trânsito (derivada da Highway Gothic).
+  const [fontesProntas, erroFontes] = useFonts({
+    Overpass_400Regular,
+    Overpass_500Medium,
+    Overpass_600SemiBold,
+    Overpass_700Bold,
+    Overpass_800ExtraBold,
+    Overpass_900Black,
+  });
+
+  // Enquanto as fontes carregam (alguns ms), mostra o fundo da splash.
+  // Se falharem, segue com a fonte do sistema em vez de travar o app.
+  if (!fontesProntas && !erroFontes) return <View style={styles.root} />;
 
   return (
     <GestureHandlerRootView style={styles.root}>

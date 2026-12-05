@@ -1,8 +1,9 @@
+import type { LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, radii, spacing } from '../theme/tokens';
-import { Touchable } from './Pressable';
+import { colors, radii, shadows, spacing } from '../theme/tokens';
+import { PressableScale, Touchable } from './Pressable';
 import { Text } from './Text';
 
 type PrimaryProps = {
@@ -10,40 +11,57 @@ type PrimaryProps = {
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
+  /** Cor de fundo (padrão: rosa SafeMove). */
   color?: string;
+  /** `secondary`: fundo cinza e texto escuro, para a ação de apoio. */
+  variant?: 'primary' | 'secondary';
+  icon?: LucideIcon;
   style?: StyleProp<ViewStyle>;
   accessibilityHint?: string;
 };
 
-/** Botão principal: altura 50, raio 14, fundo accent, texto branco 17/600. */
+/** Botão principal: altura 56, raio 18, afunda ao toque. */
 export function PrimaryButton({
   title,
   onPress,
   loading,
   disabled,
   color = colors.accent,
+  variant = 'primary',
+  icon: Icone,
   style,
   accessibilityHint,
 }: PrimaryProps) {
   const inativo = disabled || loading;
+  const secundario = variant === 'secondary';
+  const corTexto = secundario ? colors.label : colors.white;
+  const fundo = secundario ? colors.groupedBg : color;
   return (
-    <Touchable
+    <PressableScale
       onPress={onPress}
       disabled={inativo}
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inativo, busy: loading }}
-      style={[styles.primary, { backgroundColor: color, opacity: disabled ? 0.4 : 1 }, style]}
+      style={[
+        styles.primary,
+        { backgroundColor: fundo, opacity: disabled ? 0.4 : 1 },
+        !secundario && !disabled && color === colors.accent ? styles.sombra : null,
+        style,
+      ]}
     >
       {loading ? (
-        <ActivityIndicator color={colors.white} />
+        <ActivityIndicator color={corTexto} />
       ) : (
-        <Text variant="bodyStrong" color={colors.white}>
-          {title}
-        </Text>
+        <View style={styles.conteudo}>
+          {Icone ? <Icone size={20} color={corTexto} strokeWidth={2.2} /> : null}
+          <Text variant="bodyStrong" color={corTexto}>
+            {title}
+          </Text>
+        </View>
       )}
-    </Touchable>
+    </PressableScale>
   );
 }
 
@@ -57,7 +75,7 @@ type TextButtonProps = {
   accessibilityLabel?: string;
 };
 
-/** Botão de texto: só o texto em accent, 17/600, área de toque ≥ 44. */
+/** Botão de texto: só o texto, área de toque ≥ 44. */
 export function TextButton({
   title,
   onPress,
@@ -84,18 +102,26 @@ export function TextButton({
   );
 }
 
-/** Margem lateral padrão do botão principal (largura total menos 16). */
+/** Margem lateral padrão do botão principal. */
 export function ButtonContainer({ children }: { children: ReactNode }) {
   return <View style={styles.container}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
   primary: {
-    height: 50,
+    height: 56,
     borderRadius: radii.button,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
+  },
+  sombra: {
+    boxShadow: shadows.accent,
+  },
+  conteudo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   text: {
     minHeight: 44,

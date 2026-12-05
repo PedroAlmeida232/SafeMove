@@ -1,44 +1,65 @@
 import type BottomSheet from '@gorhom/bottom-sheet';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Camera, Car, Shield, ShieldCheck, TriangleAlert } from 'lucide-react-native';
+import { Camera, ChevronDown, ChevronUp, CircleAlert, ShieldCheck, TriangleAlert } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Linking, StyleSheet, View } from 'react-native';
-import MapView, { PROVIDER_DEFAULT } from 'react-native-maps';
+import { ActivityIndicator, Alert, Keyboard, Linking, ScrollView, StyleSheet, View } from 'react-native';
+import type MapView from 'react-native-maps';
 
 import { mensagemDeErro } from '../../src/api/client';
 import { useAreasRisco, useIncidentes, useOcorrencias, useRadares } from '../../src/api/hooks';
+import { TextButton } from '../../src/components/Buttons';
+import { LayerChip } from '../../src/components/Chip';
 import { GroupedList } from '../../src/components/GroupedList';
 import { IconTile } from '../../src/components/IconTile';
+import { BaseMap } from '../../src/components/map/BaseMap';
 import { MapButtons } from '../../src/components/map/MapButtons';
 import { MapPin } from '../../src/components/map/MapPin';
 import { PinDetail, type Selecao } from '../../src/components/map/PinDetail';
 import { RiskCircle } from '../../src/components/map/RiskCircle';
 import { RouteLine } from '../../src/components/map/RouteLine';
 import { UserDot } from '../../src/components/map/UserDot';
-import { Pill } from '../../src/components/Pill';
 import { Touchable } from '../../src/components/Pressable';
 import { Row } from '../../src/components/Row';
 import { SearchBar } from '../../src/components/SearchBar';
 import { Sheet } from '../../src/components/Sheet';
-import { SheetHeader } from '../../src/components/SheetHeader';
-import { MENSAGEM_VAZIO } from '../../src/components/StateViews';
-import { Switch } from '../../src/components/Switch';
 import { Text } from '../../src/components/Text';
 import { useIdentidade } from '../../src/hooks/useIdentidade';
-import { useTopoFlutuante } from '../../src/hooks/useMapaBottom';
+import { useEspacoTabBar, useTopoFlutuante } from '../../src/hooks/useMapaBottom';
 import { useLocation } from '../../src/state/LocationProvider';
 import { useRotas } from '../../src/state/RotaStore';
-import { colors, shadows } from '../../src/theme/tokens';
+import { colors, spacing, tom } from '../../src/theme/tokens';
+import { haQuantoTempo, metrosParaKm } from '../../src/utils/format';
 import { dentroDeSaoPaulo, distanciaMetros, type Coordenada } from '../../src/utils/geo';
 import { corAreaRisco, corIncidente, GRAVIDADE_GRAVE, raioAreaRisco, rotuloCategoria } from '../../src/utils/incidente';
 import { ICONE_INCIDENTE, META_OCORRENCIA } from '../../src/utils/ocorrencia';
 
 const DELTA = { latitudeDelta: 0.025, longitudeDelta: 0.025 };
 const RAIO_ALERTAS_M = 2000;
-const SNAP_RECOLHIDO = 112;
+/** Altura da sheet recolhida: pegador + linha de status da região. */
+const SNAP_RECOLHIDO = 96;
+const MAX_ITENS_PERTO = 6;
 
 type Camadas = { transito: boolean; areasRisco: boolean; ocorrencias: boolean; radares: boolean };
+
+const CAMADAS: { chave: keyof Camadas; rotulo: string; cor: string }[] = [
+  { chave: 'transito', rotulo: 'Trânsito', cor: colors.green },
+  { chave: 'areasRisco', rotulo: 'Áreas de risco', cor: colors.red },
+  { chave: 'ocorrencias', rotulo: 'Ocorrências', cor: colors.orange },
+  { chave: 'radares', rotulo: 'Radares', cor: colors.blue },
+];
+
+type ItemPerto = {
+  chave: string;
+  titulo: string;
+  detalhe: string;
+  cor: string;
+  icone: typeof Camera;
+  distancia: number;
+  grave: boolean;
+  selecao: Selecao;
+  coordenada: Coordenada;
+};
 
 function Legenda() {
   const itens = [
@@ -47,7 +68,10 @@ function Legenda() {
     { cor: colors.red, rotulo: 'Intenso' },
   ];
   return (
-    <View style={styles.legenda} accessible accessibilityLabel="Legenda: verde livre, laranja moderado, vermelho intenso">
+    <View style={styles.legenda} accessible accessibilityLabel="Legenda do trânsito: verde livre, laranja moderado, vermelho intenso">
+      <Text variant="captionStrong" color={colors.secondaryLabel}>
+        Trânsito
+      </Text>
       {itens.map((i) => (
         <View key={i.rotulo} style={styles.legendaItem}>
           <View style={[styles.legendaBarra, { backgroundColor: i.cor }]} />
@@ -60,10 +84,21 @@ function Legenda() {
   );
 }
 
+/** Círculo de status da região, à esquerda do título da sheet. */
+function Sinal({ cor, carregando, icone: Icone }: { cor: string; carregando?: boolean; icone: typeof Camera }) {
+  const t = tom(cor);
+  return (
+    <View style={[styles.sinal, { backgroundColor: t.fundo }]}>
+      {carregando ? <ActivityIndicator color={t.icone} /> : <Icone size={22} color={t.icone} strokeWidth={2.3} />}
+    </View>
+  );
+}
+
 export default function MapaScreen() {
   const mapRef = useRef<MapView>(null);
   const sheetRef = useRef<BottomSheet>(null);
   const topo = useTopoFlutuante();
+  const espacoTabBar = useEspacoTabBar();
   const { posicao, centro, foraDeSaoPaulo, permissao, pedirPermissao } = useLocation();
   const { iniciais, logado } = useIdentidade();
   const { ativo } = useRotas();
@@ -76,10 +111,11 @@ export default function MapaScreen() {
     radares: false,
   });
   const [selecao, setSelecao] = useState<Selecao | null>(null);
+  const [aberta, setAberta] = useState(false);
   const [busca, setBusca] = useState('');
   const [buscando, setBuscando] = useState(false);
 
-  // Os dados de incidentes e ocorrências alimentam a pílula de alertas mesmo com a camada desligada.
+  // Incidentes e ocorrências alimentam o status da região mesmo com a camada desligada.
   const incidentes = useIncidentes(centro);
   const ocorrencias = useOcorrencias(centro);
   const radares = useRadares(centro, camadas.radares);
@@ -103,12 +139,44 @@ export default function MapaScreen() {
     }
   }, [params.focoLat, params.focoLng]);
 
-  const totalAlertas = useMemo(() => {
-    const graves = (incidentes.data ?? []).filter(
-      (i) => i.gravidade >= GRAVIDADE_GRAVE && distanciaMetros(centro, i) <= RAIO_ALERTAS_M,
-    ).length;
-    return graves + (ocorrencias.data?.length ?? 0);
+  /** O que há de relevante perto do centro, do mais próximo ao mais distante. */
+  const perto = useMemo<ItemPerto[]>(() => {
+    const itens: ItemPerto[] = [];
+    for (const i of incidentes.data ?? []) {
+      const d = distanciaMetros(centro, i);
+      if (i.gravidade < GRAVIDADE_GRAVE || d > RAIO_ALERTAS_M) continue;
+      itens.push({
+        chave: `i-${i.id}`,
+        titulo: i.via ? `${rotuloCategoria(i.categoria)} na ${i.via}` : rotuloCategoria(i.categoria),
+        detalhe: `${metrosParaKm(d)} daqui, ${haQuantoTempo(i.atualizadoEm)}`,
+        cor: corIncidente(i),
+        icone: ICONE_INCIDENTE[i.categoria],
+        distancia: d,
+        grave: true,
+        selecao: { tipo: 'incidente', item: i },
+        coordenada: i,
+      });
+    }
+    for (const o of ocorrencias.data ?? []) {
+      const d = distanciaMetros(centro, o);
+      const meta = META_OCORRENCIA[o.tipo];
+      itens.push({
+        chave: `o-${o.id}`,
+        titulo: meta.rotulo,
+        detalhe: `${metrosParaKm(d)} daqui, ${haQuantoTempo(o.criadoEm)}`,
+        cor: meta.cor,
+        icone: meta.icone,
+        distancia: d,
+        grave: o.tipo === 'ASSALTO',
+        selecao: { tipo: 'ocorrencia', item: o },
+        coordenada: o,
+      });
+    }
+    return itens.sort((a, b) => a.distancia - b.distancia);
   }, [incidentes.data, ocorrencias.data, centro]);
+
+  const totalAlertas = perto.length;
+  const temGrave = perto.some((p) => p.grave);
 
   const selecionar = useCallback((s: Selecao) => {
     setSelecao(s);
@@ -118,6 +186,16 @@ export default function MapaScreen() {
   const fecharDetalhe = useCallback(() => setSelecao(null), []);
 
   const alternar = (chave: keyof Camadas) => (v: boolean) => setCamadas((c) => ({ ...c, [chave]: v }));
+
+  const alternarSheet = () => sheetRef.current?.snapToIndex(aberta ? 0 : 1);
+
+  const irPara = (item: ItemPerto) => {
+    // Garante que o pino apareça no mapa ao abrir o item.
+    if (item.selecao.tipo === 'incidente') setCamadas((c) => ({ ...c, transito: true }));
+    if (item.selecao.tipo === 'ocorrencia') setCamadas((c) => ({ ...c, ocorrencias: true }));
+    mapRef.current?.animateToRegion({ ...item.coordenada, latitudeDelta: 0.012, longitudeDelta: 0.012 }, 450);
+    selecionar(item.selecao);
+  };
 
   const centralizar = () => {
     if (posicao && foraDeSaoPaulo) {
@@ -142,11 +220,6 @@ export default function MapaScreen() {
     );
   };
 
-  const abrirCamadas = () => {
-    setSelecao(null);
-    sheetRef.current?.snapToIndex(1);
-  };
-
   const buscar = async () => {
     const termo = busca.trim();
     if (!termo) return;
@@ -163,7 +236,7 @@ export default function MapaScreen() {
       let subtitulo = 'São Paulo, SP';
       try {
         const [end] = await Location.reverseGeocodeAsync(coordenada);
-        if (end) subtitulo = [end.district, end.city ?? end.subregion].filter(Boolean).join(' · ') || subtitulo;
+        if (end) subtitulo = [end.district, end.city ?? end.subregion].filter(Boolean).join(', ') || subtitulo;
       } catch {
         // Mantém o subtítulo padrão.
       }
@@ -178,13 +251,34 @@ export default function MapaScreen() {
 
   const erroDados = incidentes.error ?? ocorrencias.error;
   const carregandoAlertas = incidentes.isPending || ocorrencias.isPending;
+  const atualizadoEm = Math.max(incidentes.dataUpdatedAt, ocorrencias.dataUpdatedAt);
+  const quando = atualizadoEm > 0 ? haQuantoTempo(new Date(atualizadoEm).toISOString()) : 'agora';
+
+  const status = carregandoAlertas
+    ? { cor: colors.gray, icone: ShieldCheck, titulo: 'Olhando a região…', detalhe: 'Num raio de 2 km de você' }
+    : erroDados
+      ? { cor: colors.red, icone: CircleAlert, titulo: 'Sem dados da região', detalhe: mensagemDeErro(erroDados) }
+      : totalAlertas > 0
+        ? {
+            cor: temGrave ? colors.red : colors.orange,
+            icone: TriangleAlert,
+            titulo: `${totalAlertas} ${totalAlertas === 1 ? 'alerta' : 'alertas'} perto de você`,
+            detalhe: `Num raio de 2 km, atualizado ${quando}`,
+          }
+        : {
+            cor: colors.green,
+            icone: ShieldCheck,
+            titulo: 'Tudo calmo por aqui',
+            detalhe: `Nada num raio de 2 km, atualizado ${quando}`,
+          };
+
+  const mapPaddingBottom = SNAP_RECOLHIDO + espacoTabBar;
 
   return (
     <View style={styles.container}>
-      <MapView
+      <BaseMap
         ref={mapRef}
         style={StyleSheet.absoluteFill}
-        provider={PROVIDER_DEFAULT}
         initialRegion={{ ...centro, ...DELTA }}
         showsUserLocation={false}
         showsMyLocationButton={false}
@@ -193,7 +287,7 @@ export default function MapaScreen() {
         toolbarEnabled={false}
         pitchEnabled={false}
         onPress={() => Keyboard.dismiss()}
-        mapPadding={{ top: 0, right: 0, bottom: SNAP_RECOLHIDO, left: 0 }}
+        mapPadding={{ top: 0, right: 0, bottom: mapPaddingBottom, left: 0 }}
       >
         {camadas.areasRisco
           ? (areas.data ?? []).map((a) => {
@@ -263,95 +357,109 @@ export default function MapaScreen() {
         ) : null}
 
         {posicao ? <UserDot coordinate={posicao} /> : null}
-      </MapView>
+      </BaseMap>
 
       <View style={[styles.topo, { top: topo }]} pointerEvents="box-none">
-        <SearchBar
-          value={busca}
-          onChangeText={setBusca}
-          onSubmit={buscar}
-          onClear={() => {
-            setBusca('');
-            if (selecao?.tipo === 'lugar') setSelecao(null);
-          }}
-          loading={buscando}
-          initials={logado ? iniciais : ''}
-          onAvatarPress={() => router.navigate('/perfil')}
-        />
-
-        <View style={styles.linhaFlutuante} pointerEvents="box-none">
-          <View style={styles.pilulaArea} pointerEvents="box-none">
-            {carregandoAlertas ? (
-              <View style={styles.pilulaCarregando} accessibilityLabel="Carregando alertas" accessible>
-                <ActivityIndicator size="small" color={colors.tertiary} />
-                <Text variant="captionStrong" color={colors.secondaryLabel}>
-                  Buscando alertas…
-                </Text>
-              </View>
-            ) : erroDados ? (
-              <Touchable
-                onPress={() => {
-                  incidentes.refetch();
-                  ocorrencias.refetch();
-                }}
-                style={styles.erro}
-                accessibilityRole="button"
-                accessibilityLabel={`${mensagemDeErro(erroDados)} Tentar de novo`}
-              >
-                <Text variant="captionStrong" color={colors.label} numberOfLines={2}>
-                  {mensagemDeErro(erroDados)}
-                </Text>
-                <Text variant="captionStrong" color={colors.accent}>
-                  Tentar de novo
-                </Text>
-              </Touchable>
-            ) : totalAlertas > 0 ? (
-              <Pill
-                label={`${totalAlertas} ${totalAlertas === 1 ? 'alerta' : 'alertas'} perto de você`}
-                icon={TriangleAlert}
-                color={colors.red}
-                onPress={() => setCamadas((c) => ({ ...c, ocorrencias: true, transito: true }))}
-              />
-            ) : null}
-          </View>
-          <MapButtons onCenter={centralizar} onLayers={abrirCamadas} />
+        <View style={styles.busca}>
+          <SearchBar
+            value={busca}
+            onChangeText={setBusca}
+            onSubmit={buscar}
+            onClear={() => {
+              setBusca('');
+              if (selecao?.tipo === 'lugar') setSelecao(null);
+            }}
+            loading={buscando}
+            initials={logado ? iniciais : ''}
+            onAvatarPress={() => router.navigate('/perfil')}
+          />
         </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chips}
+          style={styles.chipsScroll}
+          accessibilityLabel="Camadas do mapa"
+        >
+          {CAMADAS.map((c) => (
+            <LayerChip
+              key={c.chave}
+              label={c.rotulo}
+              color={c.cor}
+              value={camadas[c.chave]}
+              onValueChange={alternar(c.chave)}
+            />
+          ))}
+        </ScrollView>
       </View>
 
-      <Sheet ref={sheetRef} snapPoints={[SNAP_RECOLHIDO]} dynamic index={1} bottomPadding={16}>
+      <MapButtons onCenter={centralizar} style={[styles.botoes, { bottom: mapPaddingBottom + 14 }]} />
+
+      <Sheet
+        ref={sheetRef}
+        snapPoints={[SNAP_RECOLHIDO]}
+        dynamic
+        index={0}
+        bottomInset={espacoTabBar}
+        bottomPadding={20}
+        onChange={(i) => setAberta(i > 0)}
+      >
         {selecao ? (
           <PinDetail selecao={selecao} onClose={fecharDetalhe} />
         ) : (
           <>
-            <SheetHeader title="Camadas" subtitle="São Paulo · agora" />
-            <GroupedList style={styles.lista} separatorInset={56}>
-              <Row
-                title="Trânsito"
-                left={<IconTile icon={Car} color={colors.green} />}
-                right={<Switch value={camadas.transito} onValueChange={alternar('transito')} accessibilityLabel="Trânsito" />}
-              />
-              <Row
-                title="Áreas de risco"
-                left={<IconTile icon={Shield} color={colors.red} />}
-                right={<Switch value={camadas.areasRisco} onValueChange={alternar('areasRisco')} accessibilityLabel="Áreas de risco" />}
-              />
-              <Row
-                title="Ocorrências"
-                left={<IconTile icon={TriangleAlert} color={colors.orange} />}
-                right={<Switch value={camadas.ocorrencias} onValueChange={alternar('ocorrencias')} accessibilityLabel="Ocorrências" />}
-              />
-              <Row
-                title="Radares"
-                left={<IconTile icon={Camera} color={colors.blue} />}
-                right={<Switch value={camadas.radares} onValueChange={alternar('radares')} accessibilityLabel="Radares" />}
-              />
-            </GroupedList>
-            <Legenda />
-            {camadas.ocorrencias && ocorrencias.isSuccess && ocorrencias.data.length === 0 ? (
-              <Text variant="caption" color={colors.secondaryLabel} style={styles.vazio}>
-                {MENSAGEM_VAZIO}
+            <Touchable
+              onPress={alternarSheet}
+              activeOpacity={0.7}
+              style={styles.status}
+              accessibilityRole="button"
+              accessibilityLabel={`${status.titulo}. ${status.detalhe}`}
+              accessibilityHint={aberta ? 'Recolhe a lista' : 'Mostra o que há perto de você'}
+            >
+              <Sinal cor={status.cor} icone={status.icone} carregando={carregandoAlertas} />
+              <View style={styles.statusTextos}>
+                <Text variant="sectionTitle" numberOfLines={1}>
+                  {status.titulo}
+                </Text>
+                <Text variant="caption" color={colors.secondaryLabel} numberOfLines={1}>
+                  {status.detalhe}
+                </Text>
+              </View>
+              {erroDados ? (
+                <TextButton
+                  title="Tentar de novo"
+                  onPress={() => {
+                    incidentes.refetch();
+                    ocorrencias.refetch();
+                  }}
+                />
+              ) : aberta ? (
+                <ChevronDown size={22} color={colors.tertiary} strokeWidth={2.4} />
+              ) : (
+                <ChevronUp size={22} color={colors.tertiary} strokeWidth={2.4} />
+              )}
+            </Touchable>
+
+            {perto.length > 0 ? (
+              <GroupedList style={styles.lista} separatorInset={64}>
+                {perto.slice(0, MAX_ITENS_PERTO).map((p) => (
+                  <Row
+                    key={p.chave}
+                    title={p.titulo}
+                    subtitle={p.detalhe}
+                    left={<IconTile icon={p.icone} color={p.cor} />}
+                    chevron
+                    onPress={() => irPara(p)}
+                  />
+                ))}
+              </GroupedList>
+            ) : !carregandoAlertas && !erroDados ? (
+              <Text variant="secondary" color={colors.secondaryLabel} style={styles.dica}>
+                Viu algo na rua? Toque no + rosa para avisar quem passa por aqui.
               </Text>
             ) : null}
+
+            {camadas.transito ? <Legenda /> : null}
           </>
         )}
       </Sheet>
@@ -366,47 +474,58 @@ const styles = StyleSheet.create({
   },
   topo: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    left: 0,
+    right: 0,
   },
-  linhaFlutuante: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginTop: 12,
+  busca: {
+    paddingHorizontal: spacing.mapGutter,
   },
-  pilulaArea: {
-    flex: 1,
-    marginRight: 12,
+  chipsScroll: {
+    marginTop: 10,
+    // Espaço para a sombra dos chips não ser cortada.
+    paddingBottom: 12,
   },
-  pilulaCarregando: {
-    alignSelf: 'flex-start',
+  chips: {
+    paddingHorizontal: spacing.mapGutter,
+    gap: 8,
+    paddingBottom: 4,
+  },
+  botoes: {
+    position: 'absolute',
+    right: spacing.mapGutter + 4,
+  },
+  status: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 99,
-    backgroundColor: colors.background,
-    boxShadow: shadows.floating,
+    paddingHorizontal: 18,
+    paddingTop: 2,
+    paddingBottom: 14,
+    minHeight: 64,
   },
-  erro: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.background,
-    borderRadius: 12,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    boxShadow: shadows.floating,
-    gap: 2,
-    maxWidth: 260,
+  sinal: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  statusTextos: {
+    flex: 1,
+    marginRight: 8,
   },
   lista: {
-    marginHorizontal: 16,
+    marginHorizontal: 12,
+  },
+  dica: {
+    paddingHorizontal: 20,
   },
   legenda: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 20,
-    marginTop: 14,
+    alignItems: 'center',
+    gap: 16,
+    marginTop: 16,
+    paddingHorizontal: 20,
   },
   legendaItem: {
     flexDirection: 'row',
@@ -415,12 +534,7 @@ const styles = StyleSheet.create({
   },
   legendaBarra: {
     width: 18,
-    height: 5,
-    borderRadius: 2.5,
-  },
-  vazio: {
-    textAlign: 'center',
-    marginTop: 10,
-    paddingHorizontal: 16,
+    height: 6,
+    borderRadius: 3,
   },
 });

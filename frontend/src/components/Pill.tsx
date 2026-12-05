@@ -1,25 +1,37 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, radii, shadows } from '../theme/tokens';
+import { colors, radii, shadows, tom } from '../theme/tokens';
 import { Touchable } from './Pressable';
 import { Text } from './Text';
 
 type Props = {
   label: string;
-  icon: LucideIcon;
-  /** Cor de fundo (vermelha para alertas, verde para rota segura). */
+  icon?: LucideIcon;
+  /** Cor de sinalização (vermelha para alertas, verde para rota segura). */
   color: string;
+  /** `solid` (padrão): flutua sobre o mapa. `soft`: etiqueta dentro de cards. */
+  variant?: 'solid' | 'soft';
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
 };
 
-/** Pílula flutuante: raio 99, padding 7×12, texto 13/600 com ícone. */
-export function Pill({ label, icon: Icone, color, onPress, style }: Props) {
+/** Pílula em cápsula com ícone opcional. */
+export function Pill({ label, icon: Icone, color, variant = 'solid', onPress, style }: Props) {
+  const suave = variant === 'soft';
+  const t = tom(color);
+  const corTexto = suave ? t.icone : colors.white;
   const conteudo = (
-    <View style={[styles.pill, { backgroundColor: color }, style]}>
-      <Icone size={14} color={colors.white} strokeWidth={2.2} />
-      <Text variant="captionStrong" color={colors.white}>
+    <View
+      style={[
+        styles.pill,
+        suave ? styles.soft : styles.solid,
+        { backgroundColor: suave ? t.fundo : color },
+        style,
+      ]}
+    >
+      {Icone ? <Icone size={suave ? 13 : 15} color={corTexto} strokeWidth={2.4} /> : null}
+      <Text variant="captionStrong" color={corTexto}>
         {label}
       </Text>
     </View>
@@ -44,9 +56,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
     borderRadius: radii.pill,
+  },
+  solid: {
+    paddingVertical: 9,
+    paddingHorizontal: 14,
     boxShadow: shadows.floating,
+  },
+  soft: {
+    paddingVertical: 4,
+    paddingHorizontal: 10,
   },
 });

@@ -1,7 +1,7 @@
 import { User } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
-import { colors } from '../theme/tokens';
+import { colors, fonts } from '../theme/tokens';
 import { Text } from './Text';
 
 type Props = {
@@ -9,20 +9,20 @@ type Props = {
   size?: number;
 };
 
-/** Avatar redondo com iniciais em accent sobre #F2F2F7. */
+/** Avatar redondo com iniciais rosa sobre fundo rosado. */
 export function Avatar({ initials, size = 32 }: Props) {
   return (
     <View style={[styles.base, { width: size, height: size, borderRadius: size / 2 }]}>
       {initials ? (
         <Text
-          variant={size >= 60 ? 'largeTitle' : 'captionStrong'}
-          color={colors.accent}
-          style={size >= 60 ? { fontSize: size * 0.38, lineHeight: size * 0.46 } : undefined}
+          variant="captionStrong"
+          color={colors.accentDeep}
+          style={{ fontFamily: fonts.black, fontSize: size * 0.38, lineHeight: size * 0.48, letterSpacing: -size * 0.01 }}
         >
           {initials}
         </Text>
       ) : (
-        <User size={size * 0.55} color={colors.accent} strokeWidth={1.8} />
+        <User size={size * 0.5} color={colors.accent} strokeWidth={2} />
       )}
     </View>
   );
@@ -30,7 +30,7 @@ export function Avatar({ initials, size = 32 }: Props) {
 
 const styles = StyleSheet.create({
   base: {
-    backgroundColor: colors.groupedBg,
+    backgroundColor: colors.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },

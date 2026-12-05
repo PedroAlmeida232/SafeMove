@@ -2,7 +2,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Users } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { TipoOcorrencia } from '../../src/api/types';
@@ -26,11 +33,20 @@ export default function OcorrenciaEnviadaScreen() {
   const meta = ehTipo(params.tipo) ? META_OCORRENCIA[params.tipo] : META_OCORRENCIA.BURACO;
   const rua = params.rua || 'este local';
 
-  const escala = useSharedValue(0.4);
+  // O único momento coreografado do envio: o selo verde "carimba" e uma onda se abre.
+  const reduzir = useReducedMotion();
+  const escala = useSharedValue(reduzir ? 1 : 0.4);
+  const onda = useSharedValue(0);
   useEffect(() => {
+    if (reduzir) return;
     escala.value = withSpring(1, { damping: 12, stiffness: 180 });
-  }, [escala]);
+    onda.value = withDelay(120, withTiming(1, { duration: 900 }));
+  }, [escala, onda, reduzir]);
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: escala.value }] }));
+  const animOnda = useAnimatedStyle(() => ({
+    opacity: 0.35 * (1 - onda.value),
+    transform: [{ scale: 1 + onda.value * 0.9 }],
+  }));
 
   const voltar = () => {
     router.dismissAll();
@@ -45,20 +61,23 @@ export default function OcorrenciaEnviadaScreen() {
   return (
     <View style={[styles.container, { paddingBottom: insets.bottom + 16 }]}>
       <View style={styles.centro}>
-        <Animated.View style={[styles.circulo, anim]} accessibilityElementsHidden importantForAccessibility="no">
-          <Check size={44} color={colors.white} strokeWidth={3} />
-        </Animated.View>
-        <Text variant="sheetTitle" accessibilityRole="header" style={styles.titulo}>
+        <View style={styles.selo} accessibilityElementsHidden importantForAccessibility="no">
+          {reduzir ? null : <Animated.View style={[styles.onda, animOnda]} />}
+          <Animated.View style={[styles.circulo, anim]}>
+            <Check size={48} color={colors.white} strokeWidth={3.2} />
+          </Animated.View>
+        </View>
+        <Text variant="display" accessibilityRole="header" style={styles.titulo}>
           Ocorrência enviada
         </Text>
         <Text variant="body" color={colors.secondaryLabel} style={styles.texto}>
           {saudacao} Quem passar por {rua} vai ser avisado.
         </Text>
 
-        <GroupedList style={styles.lista} separatorInset={56}>
+        <GroupedList style={styles.lista} separatorInset={64}>
           <Row
             title={meta.rotulo}
-            subtitle={`${rua} · agora`}
+            subtitle={`${rua}, agora`}
             left={<IconTile icon={meta.icone} color={meta.cor} />}
           />
           <Row title="Visível para quem passa por aqui" left={<IconTile icon={Users} color={colors.blue} />} />
@@ -80,18 +99,31 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.gutter,
   },
+  selo: {
+    width: 104,
+    height: 104,
+    alignSelf: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  onda: {
+    position: 'absolute',
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    backgroundColor: colors.green,
+  },
   circulo: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
+    width: 104,
+    height: 104,
+    borderRadius: 52,
     backgroundColor: colors.green,
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'center',
   },
   titulo: {
     textAlign: 'center',
-    marginTop: 20,
+    marginTop: 28,
   },
   texto: {
     textAlign: 'center',

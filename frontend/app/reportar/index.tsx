@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { MapPin } from 'lucide-react-native';
+import { Check, MapPin } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -23,18 +23,18 @@ import { GroupedList } from '../../src/components/GroupedList';
 import { IconTile } from '../../src/components/IconTile';
 import { AjustarLocal } from '../../src/components/map/AjustarLocal';
 import { ModalNavBar } from '../../src/components/ModalNavBar';
-import { Touchable } from '../../src/components/Pressable';
+import { PressableScale } from '../../src/components/Pressable';
 import { Row } from '../../src/components/Row';
 import { Text } from '../../src/components/Text';
 import { useEndereco } from '../../src/hooks/useEndereco';
 import { useLocation } from '../../src/state/LocationProvider';
 import { temConteudoImproprio } from '../../src/utils/moderacao';
-import { colors, radii, spacing, type as typography } from '../../src/theme/tokens';
+import { colors, radii, spacing, tom, type as typography } from '../../src/theme/tokens';
 import type { Coordenada } from '../../src/utils/geo';
 import { META_OCORRENCIA, TIPOS_OCORRENCIA } from '../../src/utils/ocorrencia';
 
 const MAX_DESCRICAO = 500;
-const GAP = 8;
+const GAP = 10;
 
 function CardTipo({
   tipo,
@@ -47,22 +47,29 @@ function CardTipo({
   largura: number;
   onPress: () => void;
 }) {
-  const { rotulo, icone: Icone } = META_OCORRENCIA[tipo];
-  const cor = selecionado ? colors.accent : colors.label;
+  const { rotulo, icone: Icone, cor } = META_OCORRENCIA[tipo];
+  const t = tom(cor);
   return (
-    <Touchable
+    <PressableScale
       onPress={onPress}
-      activeOpacity={0.7}
+      scaleTo={0.95}
       accessibilityRole="radio"
       accessibilityState={{ selected: selecionado, checked: selecionado }}
       accessibilityLabel={rotulo}
       style={[styles.card, { width: largura }, selecionado && styles.cardSelecionado]}
     >
-      <Icone size={26} color={cor} strokeWidth={selecionado ? 2 : 1.7} />
-      <Text variant="captionStrong" color={cor} style={styles.cardRotulo}>
+      <View style={[styles.cardIcone, { backgroundColor: selecionado ? cor : t.fundo }]}>
+        <Icone size={22} color={selecionado ? colors.white : t.icone} strokeWidth={2.2} />
+      </View>
+      <Text variant="captionStrong" color={colors.label} style={styles.cardRotulo} numberOfLines={1}>
         {rotulo}
       </Text>
-    </Touchable>
+      {selecionado ? (
+        <View style={styles.check}>
+          <Check size={12} color={colors.white} strokeWidth={3.5} />
+        </View>
+      ) : null}
+    </PressableScale>
   );
 }
 
@@ -129,7 +136,7 @@ export default function NovaOcorrenciaScreen() {
 
   const subtituloLocal = [ajustado ? 'Local ajustado no mapa' : posicao ? 'Localização atual' : 'Toque para escolher', endereco?.bairro]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 
   return (
     <View style={styles.container}>
@@ -146,8 +153,8 @@ export default function NovaOcorrenciaScreen() {
           contentContainerStyle={[styles.conteudo, { paddingBottom: insets.bottom + 24 }]}
           keyboardShouldPersistTaps="handled"
         >
-          <Text variant="caption" color={colors.secondaryLabel} style={styles.secaoTitulo}>
-            O QUE ACONTECEU?
+          <Text variant="title" accessibilityRole="header" style={styles.pergunta}>
+            O que aconteceu?
           </Text>
           <View style={styles.grade} accessibilityRole="radiogroup">
             {TIPOS_OCORRENCIA.map((t) => (
@@ -155,7 +162,7 @@ export default function NovaOcorrenciaScreen() {
             ))}
           </View>
 
-          <GroupedList header="Local" style={styles.secao} separatorInset={56}>
+          <GroupedList header="Onde foi?" style={styles.secao} separatorInset={64}>
             <Row
               title={
                 ponto
@@ -173,8 +180,8 @@ export default function NovaOcorrenciaScreen() {
             />
           </GroupedList>
 
-          <Text variant="caption" color={colors.secondaryLabel} style={[styles.secaoTitulo, styles.secao]}>
-            DESCRIÇÃO
+          <Text variant="sectionTitle" accessibilityRole="header" style={[styles.secaoTitulo, styles.secao]}>
+            Quer contar mais?
           </Text>
           <View style={styles.descricaoBox}>
             <TextInput
@@ -241,14 +248,17 @@ const styles = StyleSheet.create({
   },
   conteudo: {
     paddingHorizontal: spacing.gutter,
-    paddingTop: 20,
+    paddingTop: 8,
+  },
+  pergunta: {
+    marginBottom: 16,
   },
   secaoTitulo: {
-    paddingHorizontal: spacing.rowPadding,
-    marginBottom: 6,
+    paddingHorizontal: 4,
+    marginBottom: 10,
   },
   secao: {
-    marginTop: 24,
+    marginTop: 28,
   },
   grade: {
     flexDirection: 'row',
@@ -256,26 +266,45 @@ const styles = StyleSheet.create({
     gap: GAP,
   },
   card: {
-    height: 84,
-    borderRadius: radii.grouped,
+    height: 104,
+    borderRadius: radii.card,
     backgroundColor: colors.groupedBg,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: 'transparent',
+    paddingHorizontal: 6,
   },
   cardSelecionado: {
     borderColor: colors.accent,
-    backgroundColor: colors.accentTint,
+    backgroundColor: colors.background,
+  },
+  cardIcone: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardRotulo: {
-    marginTop: 6,
+    marginTop: 10,
+  },
+  check: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   descricaoBox: {
     backgroundColor: colors.groupedBg,
-    borderRadius: radii.grouped,
-    paddingHorizontal: spacing.rowPadding,
-    paddingTop: 12,
+    borderRadius: radii.card,
+    paddingHorizontal: 18,
+    paddingTop: 16,
     paddingBottom: 8,
   },
   descricao: {
@@ -289,7 +318,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   aviso: {
-    marginTop: 8,
+    marginTop: 10,
     paddingHorizontal: 4,
   },
   erro: {

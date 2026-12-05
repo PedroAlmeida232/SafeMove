@@ -16,7 +16,7 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Barra de busca flutuante sobre o mapa (altura 48, raio 14). */
+/** Barra de busca flutuante sobre o mapa: cápsula de 52 px. */
 export function SearchBar({
   value,
   onChangeText,
@@ -32,13 +32,13 @@ export function SearchBar({
       {loading ? (
         <ActivityIndicator size="small" color={colors.tertiary} style={styles.icon} />
       ) : (
-        <Search size={18} color={colors.tertiary} strokeWidth={2} style={styles.icon} />
+        <Search size={20} color={colors.label} strokeWidth={2.4} style={styles.icon} />
       )}
       <TextInput
         value={value}
         onChangeText={onChangeText}
         onSubmitEditing={onSubmit}
-        placeholder="Buscar endereço ou lugar"
+        placeholder="Para onde você vai?"
         placeholderTextColor={colors.tertiary}
         returnKeyType="search"
         autoCorrect={false}
@@ -59,7 +59,7 @@ export function SearchBar({
         accessibilityLabel="Abrir perfil"
         style={styles.avatar}
       >
-        <Avatar initials={initials} size={32} />
+        <Avatar initials={initials} size={38} />
       </Touchable>
     </View>
   );
@@ -67,23 +67,23 @@ export function SearchBar({
 
 const styles = StyleSheet.create({
   bar: {
-    height: 48,
+    height: 52,
     borderRadius: radii.searchBar,
     backgroundColor: colors.background,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 14,
-    paddingRight: 8,
+    paddingLeft: 18,
+    paddingRight: 6,
     boxShadow: shadows.floating,
   },
   icon: {
-    marginRight: 8,
-    width: 18,
+    marginRight: 10,
+    width: 20,
   },
   input: {
-    ...typography.body,
+    ...typography.bodyStrong,
     flex: 1,
-    height: 48,
+    height: 52,
     color: colors.label,
     paddingVertical: 0,
   },

@@ -13,7 +13,7 @@ type Props = {
   onBack: () => void;
 };
 
-/** Barra flutuante compacta: voltar, ponto azul, "Origem → Destino" e tempo. */
+/** Cápsula flutuante: voltar, origem e destino empilhados, tempo à direita. */
 export function CompactRouteBar({ origem, destino, tempo, tempoColor = colors.label, onBack }: Props) {
   return (
     <View style={styles.bar}>
@@ -24,46 +24,92 @@ export function CompactRouteBar({ origem, destino, tempo, tempoColor = colors.la
         accessibilityRole="button"
         accessibilityLabel="Voltar"
       >
-        <ChevronLeft size={22} color={colors.accent} strokeWidth={2.2} />
+        <View style={styles.backCircle}>
+          <ChevronLeft size={20} color={colors.label} strokeWidth={2.6} />
+        </View>
       </Touchable>
-      <View style={styles.dot} />
-      <Text variant="secondaryStrong" numberOfLines={1} style={styles.trajeto}>
-        {origem} <Text variant="secondary" color={colors.tertiary}>→</Text> {destino}
-      </Text>
-      <Text variant="secondaryStrong" color={tempoColor} style={styles.tempo}>
-        {tempo}
-      </Text>
+      <View style={styles.trilho} importantForAccessibility="no-hide-descendants">
+        <View style={styles.origem} />
+        <View style={styles.linha} />
+        <View style={styles.destino} />
+      </View>
+      <View style={styles.textos} accessible accessibilityLabel={`De ${origem} para ${destino}`}>
+        <Text variant="caption" color={colors.secondaryLabel} numberOfLines={1}>
+          {origem}
+        </Text>
+        <Text variant="secondaryStrong" numberOfLines={1}>
+          {destino}
+        </Text>
+      </View>
+      <View style={styles.tempo}>
+        <Text variant="secondaryStrong" color={tempoColor}>
+          {tempo}
+        </Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   bar: {
-    height: 48,
-    borderRadius: radii.searchBar,
+    height: 60,
+    borderRadius: radii.capsule,
     backgroundColor: colors.background,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingRight: 14,
+    paddingLeft: 6,
+    paddingRight: 8,
     boxShadow: shadows.floating,
   },
   back: {
-    width: 40,
-    height: 44,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: colors.blue,
-    marginRight: 8,
+  backCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.groupedBg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  trajeto: {
+  trilho: {
+    width: 12,
+    alignItems: 'center',
+    marginLeft: 6,
+    marginRight: 10,
+  },
+  origem: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: colors.blue,
+  },
+  linha: {
+    width: 2,
+    height: 8,
+    backgroundColor: colors.separator,
+    marginVertical: 2,
+  },
+  destino: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.accent,
+  },
+  textos: {
     flex: 1,
   },
   tempo: {
     marginLeft: 8,
+    paddingHorizontal: 12,
+    height: 36,
+    borderRadius: radii.capsule,
+    backgroundColor: colors.groupedBg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

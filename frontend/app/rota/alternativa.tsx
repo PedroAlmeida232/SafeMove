@@ -1,21 +1,22 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Flag, Navigation, ShieldCheck } from 'lucide-react-native';
+import { ArrowRight, Flag, Navigation, ShieldCheck, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { RotaAvaliada } from '../../src/api/types';
-import { PrimaryButton, TextButton } from '../../src/components/Buttons';
+import { PrimaryButton } from '../../src/components/Buttons';
 import { CompactRouteBar } from '../../src/components/CompactRouteBar';
 import { GroupedList } from '../../src/components/GroupedList';
-import { IconTile } from '../../src/components/IconTile';
+import { LiveDot } from '../../src/components/LiveDot';
 import { MapPin } from '../../src/components/map/MapPin';
 import { RouteLine } from '../../src/components/map/RouteLine';
 import { RouteMap, type RouteMapHandle } from '../../src/components/map/RouteMap';
 import { UserDot } from '../../src/components/map/UserDot';
 import { Pill } from '../../src/components/Pill';
 import { Row } from '../../src/components/Row';
+import { ScoreMeter, ScoreNumber } from '../../src/components/Score';
 import { RotaIndisponivel } from '../../src/components/RotaIndisponivel';
 import { Sheet } from '../../src/components/Sheet';
 import { SheetHeader } from '../../src/components/SheetHeader';
@@ -25,7 +26,7 @@ import { useTopoFlutuante } from '../../src/hooks/useMapaBottom';
 import { pedirPermissaoNotificacoes } from '../../src/state/AlertasStore';
 import { useLocation } from '../../src/state/LocationProvider';
 import { useRotas } from '../../src/state/RotaStore';
-import { colors } from '../../src/theme/tokens';
+import { colors, radii } from '../../src/theme/tokens';
 import { diferencaComSinal, metrosParaKm, segundosParaMinutos, segundosParaTexto } from '../../src/utils/format';
 
 /** Laranja e verde com contraste AA sobre fundo cinza-claro. */
@@ -68,7 +69,7 @@ export default function RotaAlternativaScreen() {
     ativo !== null && segura !== undefined && ativo.rota.indice === segura.indice && ativo.destinoLabel === planejamento?.destinoLabel;
 
   const padding = useMemo(
-    () => ({ top: topo + 110, right: 48, bottom: navegando ? 200 : 440, left: 48 }),
+    () => ({ top: topo + 80, right: 48, bottom: navegando ? 300 : 500, left: 48 }),
     [topo, navegando],
   );
 
@@ -117,37 +118,77 @@ export default function RotaAlternativaScreen() {
           tempoColor={colors.greenText}
           onBack={() => router.back()}
         />
-        <Pill label="Rota segura" icon={ShieldCheck} color={colors.green} style={styles.pill} />
       </View>
 
       <Sheet bottomPadding={insets.bottom + 12}>
         {navegando ? (
           <>
+            <View style={styles.aoVivo}>
+              <LiveDot size={12} />
+              <Text variant="captionStrong" color={colors.greenText}>
+                Monitorando a rota
+              </Text>
+            </View>
             <SheetHeader
-              tile={<IconTile icon={Navigation} color={colors.green} size="large" />}
-              title="Em trajeto"
-              subtitle={`${segundosParaTexto(segura.duracaoSegundos)} · ${metrosParaKm(segura.distanciaMetros)} até ${planejamento.destinoLabel}`}
+              size="large"
+              title={`${segundosParaTexto(segura.duracaoSegundos)} até ${planejamento.destinoLabel}`}
+              subtitle={`${metrosParaKm(segura.distanciaMetros)} pela rota mais segura`}
             />
-            <Text variant="caption" color={colors.secondaryLabel} style={styles.nota}>
+            <Text variant="secondary" color={colors.secondaryLabel} style={styles.explica}>
               Vamos avisar se surgir um incidente grave perto da rota ou se ela ficar arriscada.
             </Text>
-            <TextButton title="Encerrar trajeto" color={colors.redText} onPress={encerrar} style={styles.encerrar} />
+            <PrimaryButton
+              title="Encerrar trajeto"
+              variant="secondary"
+              icon={X}
+              onPress={encerrar}
+              style={styles.botao}
+            />
           </>
         ) : (
           <>
             <SheetHeader
-              tile={<IconTile icon={ShieldCheck} color={colors.green} size="large" />}
+              tag={<Pill label="Segura" icon={ShieldCheck} color={colors.green} variant="soft" />}
+              size="large"
               title="Rota mais segura encontrada"
               subtitle="Evita o trecho com ocorrências recentes."
             />
+
+            <View style={styles.comparacao}>
+              {descartada ? (
+                <>
+                  <View style={styles.coluna}>
+                    <Text variant="captionStrong" color={colors.secondaryLabel}>
+                      Rota anterior
+                    </Text>
+                    <ScoreNumber nota={descartada.nota} classificacao={descartada.classificacao} apagado />
+                    <ScoreMeter
+                      nota={descartada.nota}
+                      classificacao={descartada.classificacao}
+                      apagado
+                      animar={false}
+                      height={8}
+                      style={styles.reguaPequena}
+                    />
+                  </View>
+                  <ArrowRight size={20} color={colors.tertiary} strokeWidth={2.4} style={styles.seta} />
+                </>
+              ) : null}
+              <View style={styles.coluna}>
+                <Text variant="captionStrong" color={colors.greenText}>
+                  Esta rota
+                </Text>
+                <ScoreNumber nota={segura.nota} classificacao={segura.classificacao} />
+                <ScoreMeter nota={segura.nota} classificacao={segura.classificacao} height={8} style={styles.reguaPequena} />
+              </View>
+            </View>
+
             <GroupedList style={styles.lista}>
               <Row
                 title="Tempo"
                 right={
                   <View style={styles.valor}>
-                    <Text variant="body" color={colors.secondaryLabel}>
-                      {minSegura} min
-                    </Text>
+                    <Text variant="bodyStrong">{minSegura} min</Text>
                     {descartada ? (
                       <Diferenca
                         valor={minSegura - segundosParaMinutos(descartada.duracaoSegundos)}
@@ -161,9 +202,7 @@ export default function RotaAlternativaScreen() {
                 title="Ocorrências no trajeto"
                 right={
                   <View style={styles.valor}>
-                    <Text variant="body" color={colors.secondaryLabel}>
-                      {segura.resumo.ocorrenciasRecentes}
-                    </Text>
+                    <Text variant="bodyStrong">{segura.resumo.ocorrenciasRecentes}</Text>
                     {descartada ? (
                       <Diferenca
                         valor={segura.resumo.ocorrenciasRecentes - descartada.resumo.ocorrenciasRecentes}
@@ -173,23 +212,8 @@ export default function RotaAlternativaScreen() {
                   </View>
                 }
               />
-              <Row
-                title="Nota"
-                right={
-                  <View style={styles.valor}>
-                    {descartada ? (
-                      <Text variant="body" color={colors.secondaryLabel}>
-                        {descartada.nota} →{' '}
-                      </Text>
-                    ) : null}
-                    <Text variant="bodyStrong" color={colors.greenText}>
-                      {segura.nota}
-                    </Text>
-                  </View>
-                }
-              />
             </GroupedList>
-            <PrimaryButton title="Iniciar trajeto" onPress={iniciar} style={styles.botao} />
+            <PrimaryButton title="Iniciar trajeto" icon={Navigation} onPress={iniciar} style={styles.botao} />
           </>
         )}
       </Sheet>
@@ -204,14 +228,36 @@ const styles = StyleSheet.create({
   },
   topo: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    left: 12,
+    right: 12,
   },
-  pill: {
-    marginTop: 12,
+  aoVivo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 16,
+    marginBottom: 6,
+  },
+  comparacao: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 20,
+    marginBottom: 16,
+    padding: 16,
+    borderRadius: radii.card,
+    backgroundColor: colors.groupedBg,
+  },
+  coluna: {
+    flex: 1,
+  },
+  seta: {
+    marginHorizontal: 14,
+  },
+  reguaPequena: {
+    marginTop: 8,
   },
   lista: {
-    marginHorizontal: 16,
+    marginHorizontal: 20,
   },
   valor: {
     flexDirection: 'row',
@@ -223,14 +269,10 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   botao: {
-    marginHorizontal: 16,
-    marginTop: 16,
+    marginHorizontal: 20,
+    marginTop: 18,
   },
-  nota: {
-    paddingHorizontal: 16,
-  },
-  encerrar: {
-    alignSelf: 'center',
-    marginTop: 8,
+  explica: {
+    paddingHorizontal: 20,
   },
 });

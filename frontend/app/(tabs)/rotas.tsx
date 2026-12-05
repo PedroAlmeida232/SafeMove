@@ -1,5 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowUpDown, ChevronLeft, CircleAlert, ShieldCheck, TriangleAlert, type LucideIcon } from 'lucide-react-native';
+import {
+  ArrowUpDown,
+  Bike,
+  Camera,
+  Car,
+  ChevronRight,
+  Clock,
+  Footprints,
+  Siren,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,39 +18,35 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, mensagemDeErro } from '../../src/api/client';
 import { useAvaliarRota } from '../../src/api/hooks';
 import { buscarLugares, type Lugar } from '../../src/api/lugares';
-import type { Classificacao, ModoTransporte, Ponto, RotaAvaliada } from '../../src/api/types';
+import type { ModoTransporte, Ponto, RotaAvaliada } from '../../src/api/types';
 import { PrimaryButton } from '../../src/components/Buttons';
-import { GroupedList } from '../../src/components/GroupedList';
-import { Touchable } from '../../src/components/Pressable';
+import { Pill } from '../../src/components/Pill';
+import { PressableScale, Touchable } from '../../src/components/Pressable';
+import { ScoreMeter, ScoreNumber } from '../../src/components/Score';
 import { SegmentedControl } from '../../src/components/SegmentedControl';
 import { ErrorState, SkeletonList } from '../../src/components/StateViews';
 import { MENSAGEM_FORA_DE_SP, SugestoesEndereco } from '../../src/components/SugestoesEndereco';
 import { Text } from '../../src/components/Text';
 import { useLocation } from '../../src/state/LocationProvider';
-import { useRotas, type Planejamento } from '../../src/state/RotaStore';
-import { colors, hairline, spacing, type as typography } from '../../src/theme/tokens';
-import { metrosParaKm, segundosParaTexto } from '../../src/utils/format';
+import { useEspacoTabBar } from '../../src/hooks/useMapaBottom';
+import { melhorRota, useRotas, type Planejamento } from '../../src/state/RotaStore';
+import { colors, radii, shadows, spacing, type as typography } from '../../src/theme/tokens';
+import { metrosParaKm, segundosParaMinutos, segundosParaTexto } from '../../src/utils/format';
 import { corTextoClassificacao } from '../../src/utils/incidente';
 
 const MINHA_LOCALIZACAO = 'Minha localização';
 
-const MODOS: { value: ModoTransporte; label: string }[] = [
-  { value: 'CARRO', label: 'Carro' },
-  { value: 'A_PE', label: 'A pé' },
-  { value: 'BICICLETA', label: 'Bicicleta' },
+const MODOS: { value: ModoTransporte; label: string; icon: LucideIcon }[] = [
+  { value: 'CARRO', label: 'Carro', icon: Car },
+  { value: 'A_PE', label: 'A pé', icon: Footprints },
+  { value: 'BICICLETA', label: 'Bike', icon: Bike },
 ];
 
 type Campo = { texto: string; ponto: Ponto | null };
 type NomeCampo = 'origem' | 'destino';
 
-const ICONE_STATUS: Record<Classificacao, LucideIcon> = {
-  SEGURA: ShieldCheck,
-  ATENCAO: TriangleAlert,
-  EVITE: CircleAlert,
-};
-
-function textoStatus(r: RotaAvaliada, primeira: boolean): string {
-  if (r.classificacao === 'SEGURA') return primeira ? 'Trajeto mais seguro' : 'Trajeto seguro';
+function textoStatus(r: RotaAvaliada, recomendada: boolean): string {
+  if (r.classificacao === 'SEGURA') return recomendada ? 'Trajeto mais seguro' : 'Trajeto seguro';
   if (r.classificacao === 'ATENCAO') return 'Atenção no trajeto';
   return 'Risco no trajeto';
 }
@@ -64,49 +71,92 @@ async function resolverPonto(campo: Campo, posicao: Ponto | null, nome: string):
   return { latitude: achado.latitude, longitude: achado.longitude };
 }
 
-function LinhaRota({
+/** Fatos curtos do trajeto, mostrados embaixo da régua da nota. */
+function fatosDaRota(r: RotaAvaliada): { icone: LucideIcon; texto: string }[] {
+  const fatos: { icone: LucideIcon; texto: string }[] = [];
+  const ocorr = r.resumo.ocorrenciasRecentes;
+  fatos.push({
+    icone: Siren,
+    texto: ocorr === 0 ? 'Sem ocorrências' : ocorr === 1 ? '1 ocorrência' : `${ocorr} ocorrências`,
+  });
+  if (r.resumo.incidentesGraves > 0) {
+    fatos.push({
+      icone: TriangleAlert,
+      texto: r.resumo.incidentesGraves === 1 ? '1 incidente grave' : `${r.resumo.incidentesGraves} incidentes graves`,
+    });
+  }
+  if (r.resumo.radares > 0) {
+    fatos.push({ icone: Camera, texto: r.resumo.radares === 1 ? '1 radar' : `${r.resumo.radares} radares` });
+  }
+  if (r.atrasoTransitoSegundos >= 60) {
+    fatos.push({ icone: Clock, texto: `+${segundosParaMinutos(r.atrasoTransitoSegundos)} min de trânsito` });
+  }
+  return fatos;
+}
+
+/** O card de rota: a nota é o protagonista, tempo e distância vêm depois. */
+function CartaoRota({
   rota,
   numero,
+  recomendada,
   onPress,
 }: {
   rota: RotaAvaliada;
   numero: number;
+  recomendada: boolean;
   onPress: () => void;
 }) {
-  const primeira = numero === 1;
-  const Icone = ICONE_STATUS[rota.classificacao];
-  const cor = corTextoClassificacao(rota.classificacao);
-  const status = textoStatus(rota, primeira);
+  const status = textoStatus(rota, recomendada);
   const nome = `Rota ${numero}`;
+  const fatos = fatosDaRota(rota);
   return (
-    <Touchable
+    <PressableScale
       onPress={onPress}
-      activeOpacity={0.6}
+      scaleTo={0.98}
       accessibilityRole="button"
-      accessibilityLabel={`${nome}, ${segundosParaTexto(rota.duracaoSegundos)}, ${metrosParaKm(rota.distanciaMetros)}, ${status}`}
-      style={styles.rotaLinha}
+      accessibilityLabel={`${nome}${recomendada ? ', recomendada' : ''}, nota ${rota.nota} de 100, ${status}, ${segundosParaTexto(rota.duracaoSegundos)}, ${metrosParaKm(rota.distanciaMetros)}`}
+      style={[styles.cartao, recomendada && styles.cartaoRecomendado]}
     >
-      <View style={styles.rotaTopo}>
-        <Text variant="bodyStrong">{nome}</Text>
-        <Text variant="bodyStrong">{segundosParaTexto(rota.duracaoSegundos)}</Text>
+      <View style={styles.cartaoTopo}>
+        <Text variant="captionStrong" color={colors.secondaryLabel}>
+          {nome}
+        </Text>
+        {recomendada ? <Pill label="Recomendada" color={colors.accent} variant="soft" /> : null}
+        <View style={styles.flexo} />
+        <ChevronRight size={18} color={colors.tertiary} strokeWidth={2.4} />
       </View>
-      <View style={styles.rotaBase}>
-        <View style={styles.status}>
-          <Icone size={15} color={cor} strokeWidth={2.2} />
-          <Text variant="captionStrong" color={cor}>
+      <View style={styles.cartaoMeio}>
+        <View>
+          <ScoreNumber nota={rota.nota} classificacao={rota.classificacao} />
+          <Text variant="secondaryStrong" color={corTextoClassificacao(rota.classificacao)}>
             {status}
           </Text>
         </View>
-        <Text variant="caption" color={colors.secondaryLabel}>
-          {metrosParaKm(rota.distanciaMetros)}
-        </Text>
+        <View style={styles.cartaoTempo}>
+          <Text variant="sheetTitle">{segundosParaTexto(rota.duracaoSegundos)}</Text>
+          <Text variant="caption" color={colors.secondaryLabel}>
+            {metrosParaKm(rota.distanciaMetros)}
+          </Text>
+        </View>
       </View>
-    </Touchable>
+      <ScoreMeter nota={rota.nota} classificacao={rota.classificacao} style={styles.regua} />
+      <View style={styles.fatos}>
+        {fatos.map((f) => (
+          <View key={f.texto} style={styles.fato}>
+            <f.icone size={14} color={colors.secondaryLabel} strokeWidth={2.2} />
+            <Text variant="caption" color={colors.secondaryLabel}>
+              {f.texto}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </PressableScale>
   );
 }
 
 export default function PlanejarRotaScreen() {
   const insets = useSafeAreaInsets();
+  const espacoTabBar = useEspacoTabBar();
   const { posicao } = useLocation();
   const { planejamento, definirPlanejamento } = useRotas();
   const avaliar = useAvaliarRota();
@@ -198,34 +248,37 @@ export default function PlanejarRotaScreen() {
     : null;
   const carregando = resolvendo || avaliar.isPending;
   const rotas = planejamento?.rotas ?? [];
+  const recomendada = rotas.length > 1 ? melhorRota(rotas) : undefined;
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
         style={styles.flex}
-        contentContainerStyle={[styles.conteudo, { paddingTop: insets.top + 4 }]}
+        contentContainerStyle={[styles.conteudo, { paddingTop: insets.top + 20, paddingBottom: espacoTabBar + 16 }]}
         keyboardShouldPersistTaps="handled"
       >
-        <Touchable
-          onPress={() => router.navigate('/')}
-          style={styles.voltar}
-          accessibilityRole="button"
-          accessibilityLabel="Voltar ao mapa"
-        >
-          <ChevronLeft size={24} color={colors.accent} strokeWidth={2.2} />
-          <Text variant="body" color={colors.accent}>
-            Mapa
-          </Text>
-        </Touchable>
-
-        <Text variant="largeTitle" accessibilityRole="header" style={styles.titulo}>
-          Planejar rota
+        <Text variant="display" accessibilityRole="header">
+          Para onde?
+        </Text>
+        <Text variant="secondary" color={colors.secondaryLabel} style={styles.lead}>
+          Comparamos os caminhos pelo risco, não só pelo tempo.
         </Text>
 
-        <View style={styles.camposWrap}>
-          <GroupedList separatorInset={40}>
+        <View style={styles.bilhete}>
+          <View style={styles.trilho} importantForAccessibility="no-hide-descendants">
+            <View style={styles.marcaOrigem} />
+            <View style={styles.tracejado}>
+              {[0, 1, 2, 3].map((i) => (
+                <View key={i} style={styles.traco} />
+              ))}
+            </View>
+            <View style={styles.marcaDestino} />
+          </View>
+          <View style={styles.campos}>
             <View style={styles.campo}>
-              <View style={[styles.ponto, { backgroundColor: colors.blue }]} />
+              <Text variant="caption" color={colors.secondaryLabel}>
+                Saindo de
+              </Text>
               <TextInput
                 value={origem.texto}
                 onChangeText={(t) => setOrigem({ texto: t, ponto: null })}
@@ -236,13 +289,16 @@ export default function PlanejarRotaScreen() {
                 onBlur={() => !origem.texto.trim() && setOrigem({ texto: MINHA_LOCALIZACAO, ponto: null })}
                 placeholder="Origem"
                 placeholderTextColor={colors.tertiary}
-                style={[styles.input, origem.texto === MINHA_LOCALIZACAO && { color: colors.blue }]}
+                style={[styles.input, origem.texto === MINHA_LOCALIZACAO && { color: colors.blueText }]}
                 accessibilityLabel="Origem"
                 returnKeyType="next"
               />
             </View>
+            <View style={styles.divisor} />
             <View style={styles.campo}>
-              <View style={[styles.ponto, { backgroundColor: colors.accent }]} />
+              <Text variant="caption" color={colors.secondaryLabel}>
+                Indo para
+              </Text>
               <TextInput
                 value={destino.texto}
                 onChangeText={(t) => setDestino({ texto: t, ponto: null })}
@@ -255,21 +311,27 @@ export default function PlanejarRotaScreen() {
                 onSubmitEditing={executar}
               />
             </View>
-          </GroupedList>
+          </View>
           <Touchable
             onPress={inverter}
             style={styles.inverter}
             accessibilityRole="button"
             accessibilityLabel="Inverter origem e destino"
           >
-            <ArrowUpDown size={18} color={colors.accent} strokeWidth={2} />
+            <ArrowUpDown size={18} color={colors.label} strokeWidth={2.4} />
           </Touchable>
         </View>
 
         <SugestoesEndereco texto={campoEditado?.texto ?? ''} ativo={sugerir} onEscolher={escolherLugar} />
 
         <View style={styles.secao}>
-          <SegmentedControl options={MODOS} value={modo} onChange={setModo} accessibilityLabel="Meio de transporte" />
+          <SegmentedControl
+            options={MODOS}
+            value={modo}
+            onChange={setModo}
+            size="large"
+            accessibilityLabel="Meio de transporte"
+          />
         </View>
 
         <PrimaryButton
@@ -286,24 +348,33 @@ export default function PlanejarRotaScreen() {
         ) : null}
 
         {carregando ? (
-          <View style={styles.secao}>
-            <Text variant="caption" color={colors.secondaryLabel} style={styles.header}>
-              OPÇÕES DE TRAJETO
+          <View style={styles.resultados}>
+            <Text variant="sectionTitle" style={styles.cabecalho}>
+              Avaliando trajetos…
             </Text>
             <SkeletonList rows={3} />
           </View>
         ) : erroApi ? (
           <ErrorState message={erroApi} onRetry={executar} />
         ) : rotas.length > 0 ? (
-          <View style={styles.secao}>
-            <GroupedList
-              header="Opções de trajeto"
-              footer="O SafeMove cruza o trajeto com ocorrências recentes, trânsito e áreas de risco."
-            >
+          <View style={styles.resultados}>
+            <Text variant="sectionTitle" accessibilityRole="header" style={styles.cabecalho}>
+              {rotas.length === 1 ? '1 trajeto encontrado' : `${rotas.length} trajetos encontrados`}
+            </Text>
+            <View style={styles.cartoes}>
               {rotas.map((r, i) => (
-                <LinhaRota key={r.indice} rota={r} numero={i + 1} onPress={() => escolher(r)} />
+                <CartaoRota
+                  key={r.indice}
+                  rota={r}
+                  numero={i + 1}
+                  recomendada={recomendada?.indice === r.indice}
+                  onPress={() => escolher(r)}
+                />
               ))}
-            </GroupedList>
+            </View>
+            <Text variant="caption" color={colors.secondaryLabel} style={styles.rodape}>
+              A nota vai de 0 a 100 e cruza o trajeto com ocorrências recentes, trânsito e áreas de risco.
+            </Text>
           </View>
         ) : avaliar.isSuccess ? (
           <ErrorState message="Nenhuma rota encontrada entre esses pontos." />
@@ -318,90 +389,147 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  flexo: {
+    flex: 1,
+  },
   conteudo: {
     paddingHorizontal: spacing.gutter,
-    paddingBottom: 32,
   },
-  voltar: {
+  lead: {
+    marginTop: 6,
+    marginBottom: 22,
+  },
+  bilhete: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    minHeight: 44,
-    marginLeft: -8,
-    paddingRight: 8,
+    backgroundColor: colors.groupedBg,
+    borderRadius: radii.card,
+    paddingLeft: 18,
+    paddingRight: 10,
   },
-  titulo: {
-    marginTop: 2,
-    marginBottom: 16,
+  trilho: {
+    width: 14,
+    alignItems: 'center',
+    marginRight: 14,
   },
-  camposWrap: {
-    position: 'relative',
+  marcaOrigem: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 3.5,
+    borderColor: colors.blue,
+    backgroundColor: colors.background,
+  },
+  tracejado: {
+    height: 38,
+    justifyContent: 'space-evenly',
+    alignItems: 'center',
+  },
+  traco: {
+    width: 2,
+    height: 4,
+    borderRadius: 1,
+    backgroundColor: colors.tertiary,
+  },
+  marcaDestino: {
+    width: 14,
+    height: 14,
+    borderRadius: 4,
+    backgroundColor: colors.accent,
+    transform: [{ rotate: '45deg' }],
+  },
+  campos: {
+    flex: 1,
   },
   campo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: spacing.rowMinHeight,
-    paddingLeft: spacing.rowPadding,
-    paddingRight: 56,
+    paddingTop: 12,
+    paddingBottom: 6,
   },
-  ponto: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginRight: 16,
+  divisor: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.separator,
   },
   input: {
-    ...typography.body,
-    flex: 1,
+    ...typography.bodyStrong,
     color: colors.label,
-    paddingVertical: 12,
+    paddingVertical: 4,
+    paddingHorizontal: 0,
   },
   inverter: {
-    position: 'absolute',
-    right: 6,
-    top: spacing.rowMinHeight / 2 + 2,
     width: 44,
     height: 44,
+    marginLeft: 8,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 22,
     backgroundColor: colors.background,
-    borderWidth: hairline,
-    borderColor: colors.separator,
+    boxShadow: shadows.card,
   },
   secao: {
-    marginTop: 20,
+    marginTop: 16,
   },
   botao: {
-    marginTop: 20,
+    marginTop: 16,
   },
   erroLocal: {
     marginTop: 12,
     textAlign: 'center',
   },
-  header: {
-    paddingHorizontal: spacing.rowPadding,
-    marginBottom: 6,
+  resultados: {
+    marginTop: 32,
   },
-  rotaLinha: {
-    paddingHorizontal: spacing.rowPadding,
-    paddingVertical: 12,
-    minHeight: 64,
-    justifyContent: 'center',
+  cabecalho: {
+    marginBottom: 12,
+    paddingHorizontal: 4,
   },
-  rotaTopo: {
+  cartoes: {
+    gap: 12,
+  },
+  cartao: {
+    backgroundColor: colors.groupedBg,
+    borderRadius: radii.card,
+    padding: 18,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  cartaoRecomendado: {
+    backgroundColor: colors.background,
+    borderColor: colors.accent,
+    boxShadow: shadows.floating,
+  },
+  cartaoTopo: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  rotaBase: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 4,
+    gap: 8,
+    minHeight: 24,
   },
-  status: {
+  cartaoMeio: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
+  cartaoTempo: {
+    alignItems: 'flex-end',
+    paddingBottom: 2,
+  },
+  regua: {
+    marginTop: 14,
+  },
+  fatos: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: 14,
+    rowGap: 6,
+    marginTop: 14,
+  },
+  fato: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+  },
+  rodape: {
+    marginTop: 14,
+    paddingHorizontal: 4,
   },
 });

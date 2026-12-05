@@ -1,7 +1,13 @@
-import { CircleAlert, MapPinned } from 'lucide-react-native';
-import { useEffect } from 'react';
+import { CircleAlert, MapPinned, type LucideIcon } from 'lucide-react-native';
+import { useEffect, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { colors, radii } from '../theme/tokens';
 import { TextButton } from './Buttons';
@@ -12,7 +18,7 @@ export const MENSAGEM_VAZIO = 'Nenhuma ocorrência por aqui nas últimas 24 h';
 export function Loading({ label, style }: { label?: string; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.center, style]} accessibilityLabel={label ?? 'Carregando'} accessible>
-      <ActivityIndicator color={colors.tertiary} />
+      <ActivityIndicator color={colors.accent} />
       {label ? (
         <Text variant="secondary" color={colors.secondaryLabel} style={styles.gap}>
           {label}
@@ -22,19 +28,40 @@ export function Loading({ label, style }: { label?: string; style?: StyleProp<Vi
   );
 }
 
+/** Ícone dentro de um círculo suave: o "selo" dos estados vazios e de erro. */
+function Selo({ icon: Icone, cor, fundo }: { icon: LucideIcon; cor: string; fundo: string }) {
+  return (
+    <View style={[styles.selo, { backgroundColor: fundo }]}>
+      <Icone size={26} color={cor} strokeWidth={2} />
+    </View>
+  );
+}
+
 export function EmptyState({
   message = MENSAGEM_VAZIO,
+  title,
+  icon = MapPinned,
+  action,
   style,
 }: {
   message?: string;
+  title?: string;
+  icon?: LucideIcon;
+  action?: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
   return (
     <View style={[styles.center, style]}>
-      <MapPinned size={28} color={colors.tertiary} strokeWidth={1.7} />
-      <Text variant="secondary" color={colors.secondaryLabel} style={[styles.gap, styles.textCenter]}>
+      <Selo icon={icon} cor={colors.accent} fundo={colors.accentTint} />
+      {title ? (
+        <Text variant="sectionTitle" style={[styles.gapLarge, styles.textCenter]}>
+          {title}
+        </Text>
+      ) : null}
+      <Text variant="secondary" color={colors.secondaryLabel} style={[title ? styles.gapSmall : styles.gapLarge, styles.textCenter]}>
         {message}
       </Text>
+      {action ? <View style={styles.action}>{action}</View> : null}
     </View>
   );
 }
@@ -50,32 +77,29 @@ export function ErrorState({
 }) {
   return (
     <View style={[styles.center, style]} accessibilityLiveRegion="polite">
-      <CircleAlert size={28} color={colors.tertiary} strokeWidth={1.7} />
-      <Text variant="secondary" color={colors.secondaryLabel} style={[styles.gap, styles.textCenter]}>
+      <Selo icon={CircleAlert} cor={colors.redText} fundo={colors.redTint} />
+      <Text variant="secondary" color={colors.secondaryLabel} style={[styles.gapLarge, styles.textCenter]}>
         {message}
       </Text>
-      {onRetry ? <TextButton title="Tentar de novo" onPress={onRetry} /> : null}
+      {onRetry ? <TextButton title="Tentar de novo" onPress={onRetry} style={styles.gapSmall} /> : null}
     </View>
   );
 }
 
 /** Bloco cinza pulsante para skeletons. */
-export function Skeleton({ width, height, radius = 6, style }: {
+export function Skeleton({ width, height, radius = 8, style }: {
   width: number | `${number}%`;
   height: number;
   radius?: number;
   style?: StyleProp<ViewStyle>;
 }) {
-  const o = useSharedValue(0.5);
+  const reduzir = useReducedMotion();
+  const o = useSharedValue(0.55);
   useEffect(() => {
-    o.value = withRepeat(withTiming(1, { duration: 700 }), -1, true);
-  }, [o]);
+    if (!reduzir) o.value = withRepeat(withTiming(1, { duration: 750 }), -1, true);
+  }, [o, reduzir]);
   const anim = useAnimatedStyle(() => ({ opacity: o.value }));
-  return (
-    <Animated.View
-      style={[{ width, height, borderRadius: radius, backgroundColor: 'rgba(120,120,128,0.16)' }, anim, style]}
-    />
-  );
+  return <Animated.View style={[{ width, height, borderRadius: radius, backgroundColor: colors.fill }, anim, style]} />;
 }
 
 /** Skeleton de uma lista agrupada com N linhas. */
@@ -84,7 +108,7 @@ export function SkeletonList({ rows = 3 }: { rows?: number }) {
     <View style={styles.skeletonGroup} accessibilityLabel="Carregando" accessible>
       {Array.from({ length: rows }).map((_, i) => (
         <View key={i} style={styles.skeletonRow}>
-          <Skeleton width={30} height={30} radius={8} />
+          <Skeleton width={34} height={34} radius={11} />
           <View style={styles.skeletonTexts}>
             <Skeleton width="60%" height={14} />
             <Skeleton width="35%" height={11} style={styles.gapSmall} />
@@ -99,14 +123,28 @@ const styles = StyleSheet.create({
   center: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 24,
+    paddingVertical: 28,
     paddingHorizontal: 32,
   },
+  selo: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   gap: {
-    marginTop: 8,
+    marginTop: 10,
   },
   gapSmall: {
     marginTop: 6,
+  },
+  gapLarge: {
+    marginTop: 14,
+  },
+  action: {
+    marginTop: 18,
+    alignSelf: 'stretch',
   },
   textCenter: {
     textAlign: 'center',
@@ -119,10 +157,10 @@ const styles = StyleSheet.create({
   skeletonRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
+    padding: 16,
   },
   skeletonTexts: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: 14,
   },
 });

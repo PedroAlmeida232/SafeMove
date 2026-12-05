@@ -52,7 +52,9 @@ export function AjustarLocal({ visible, inicial, onCancel, onConfirm }: Props) {
           />
           <View style={styles.pinWrap} pointerEvents="none">
             <View style={styles.pin}>
-              <MapPin size={18} color={colors.white} strokeWidth={2.2} />
+              <View style={styles.desgira}>
+                <MapPin size={18} color={colors.white} strokeWidth={2.4} />
+              </View>
             </View>
             <View style={styles.haste} />
           </View>
@@ -89,15 +91,20 @@ const styles = StyleSheet.create({
   pin: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 10,
     backgroundColor: colors.accent,
-    borderWidth: 2.5,
+    borderWidth: 3,
     borderColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
     boxShadow: shadows.pin,
+    transform: [{ rotate: '45deg' }],
+  },
+  desgira: {
+    transform: [{ rotate: '-45deg' }],
   },
   haste: {
+    marginTop: 4,
     width: 3,
     height: 10,
     borderRadius: 1.5,
@@ -108,8 +115,8 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     backgroundColor: colors.background,
     borderRadius: 99,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
     boxShadow: shadows.floating,
   },
   dicaTexto: {

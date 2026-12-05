@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Flag, Info, TriangleAlert } from 'lucide-react-native';
+import { Flag, Info, Shuffle, TriangleAlert } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,8 @@ import { PrimaryButton, TextButton } from '../../src/components/Buttons';
 import { CompactRouteBar } from '../../src/components/CompactRouteBar';
 import { GroupedList } from '../../src/components/GroupedList';
 import { IconTile } from '../../src/components/IconTile';
+import { Pill } from '../../src/components/Pill';
+import { ROTULO_CLASSIFICACAO, ScoreMeter, ScoreNumber } from '../../src/components/Score';
 import { MapPin } from '../../src/components/map/MapPin';
 import { RiskCircle } from '../../src/components/map/RiskCircle';
 import { RouteLine } from '../../src/components/map/RouteLine';
@@ -24,7 +26,7 @@ import { useTopoFlutuante } from '../../src/hooks/useMapaBottom';
 import { melhorRota, useRotas } from '../../src/state/RotaStore';
 import { colors, radii } from '../../src/theme/tokens';
 import { segundosParaTexto } from '../../src/utils/format';
-import { corTextoClassificacao } from '../../src/utils/incidente';
+import { corClassificacao } from '../../src/utils/incidente';
 
 export default function AlertaRotaScreen() {
   const { indice } = useLocalSearchParams<{ indice: string }>();
@@ -36,7 +38,7 @@ export default function AlertaRotaScreen() {
   const [detalhes, setDetalhes] = useState(false);
 
   const padding = useMemo(
-    () => ({ top: topo + 72, right: 48, bottom: 420, left: 48 }),
+    () => ({ top: topo + 80, right: 48, bottom: 480, left: 48 }),
     [topo],
   );
 
@@ -78,28 +80,43 @@ export default function AlertaRotaScreen() {
 
       <Sheet bottomPadding={insets.bottom + 12}>
         <SheetHeader
-          tile={<IconTile icon={TriangleAlert} color={colors.red} size="large" />}
+          tag={
+            <Pill
+              label={ROTULO_CLASSIFICACAO[rota.classificacao]}
+              icon={TriangleAlert}
+              color={corClassificacao(rota.classificacao)}
+              variant="soft"
+            />
+          }
+          size="large"
           title={titulo}
           subtitle={subtitulo}
         />
+
+        <View style={styles.nota}>
+          <View style={styles.notaLinha}>
+            <ScoreNumber nota={rota.nota} classificacao={rota.classificacao} size="large" />
+            <Text variant="caption" color={colors.secondaryLabel} style={styles.notaRotulo}>
+              Nota de segurança{'\n'}deste trajeto
+            </Text>
+          </View>
+          <ScoreMeter nota={rota.nota} classificacao={rota.classificacao} height={12} style={styles.regua} />
+        </View>
+
         <StatRow>
           <StatBlock value={String(rota.resumo.ocorrenciasRecentes)} label="ocorrências recentes" />
-          <StatBlock
-            value={String(rota.nota)}
-            suffix="/100"
-            label="nota da rota"
-            color={corTextoClassificacao(rota.classificacao)}
-          />
           <StatBlock
             value={String(rota.resumo.incidentesGraves + rota.resumo.incidentesLeves)}
             label="incidentes no trânsito"
           />
+          <StatBlock value={String(rota.resumo.radares)} label={rota.resumo.radares === 1 ? 'radar' : 'radares'} />
         </StatRow>
 
         <View style={styles.acoes}>
           {temAlternativa ? (
             <PrimaryButton
               title="Traçar rota alternativa"
+              icon={Shuffle}
               onPress={() =>
                 router.push({
                   pathname: '/rota/alternativa',
@@ -145,21 +162,37 @@ const styles = StyleSheet.create({
   },
   topo: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    left: 12,
+    right: 12,
+  },
+  nota: {
+    paddingHorizontal: 20,
+    marginBottom: 18,
+  },
+  notaLinha: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+  },
+  notaRotulo: {
+    textAlign: 'right',
+    marginBottom: 10,
+  },
+  regua: {
+    marginTop: 12,
   },
   acoes: {
-    paddingHorizontal: 16,
-    marginTop: 16,
+    paddingHorizontal: 20,
+    marginTop: 18,
   },
   aviso: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     backgroundColor: colors.groupedBg,
     borderRadius: radii.button,
-    minHeight: 50,
-    paddingHorizontal: 14,
+    minHeight: 56,
+    paddingHorizontal: 16,
   },
   avisoTexto: {
     flex: 1,
@@ -169,7 +202,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   lista: {
-    marginHorizontal: 16,
+    marginHorizontal: 20,
     marginTop: 4,
   },
 });

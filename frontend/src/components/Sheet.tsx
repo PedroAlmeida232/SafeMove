@@ -1,6 +1,6 @@
 import BottomSheet, { BottomSheetView, useBottomSheetSpringConfigs } from '@gorhom/bottom-sheet';
 import { forwardRef, type ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { colors, radii, shadows } from '../theme/tokens';
 
@@ -18,11 +18,26 @@ type Props = {
   scrollable?: boolean;
   /** Acrescenta a altura do conteúdo como ponto de parada extra. */
   dynamic?: boolean;
+  /**
+   * Distância da borda inferior. Com valor > 0 a sheet vira um cartão
+   * flutuante, solto das bordas e recortado acima da tab bar.
+   */
+  bottomInset?: number;
 };
 
-/** Bottom sheet com raio superior 16, sombra suave e pegador de 36×5. */
+/** Bottom sheet com raio 28, sombra difusa e pegador em cápsula. */
 export const Sheet = forwardRef<BottomSheet, Props>(function Sheet(
-  { children, snapPoints, index = 0, onChange, bottomPadding = 0, closable = false, scrollable = false, dynamic },
+  {
+    children,
+    snapPoints,
+    index = 0,
+    onChange,
+    bottomPadding = 0,
+    closable = false,
+    scrollable = false,
+    dynamic,
+    bottomInset = 0,
+  },
   ref,
 ) {
   const animationConfigs = useBottomSheetSpringConfigs({
@@ -30,8 +45,9 @@ export const Sheet = forwardRef<BottomSheet, Props>(function Sheet(
     overshootClamping: true,
     stiffness: 500,
   });
+  const flutuante = bottomInset > 0;
 
-  return (
+  const sheet = (
     <BottomSheet
       ref={ref}
       index={index}
@@ -40,7 +56,7 @@ export const Sheet = forwardRef<BottomSheet, Props>(function Sheet(
       onChange={onChange}
       enablePanDownToClose={closable}
       animationConfigs={animationConfigs}
-      backgroundStyle={styles.background}
+      backgroundStyle={[styles.background, flutuante ? styles.backgroundFlutuante : null]}
       handleIndicatorStyle={styles.grabber}
       handleStyle={styles.handle}
       style={styles.shadow}
@@ -55,6 +71,15 @@ export const Sheet = forwardRef<BottomSheet, Props>(function Sheet(
       )}
     </BottomSheet>
   );
+
+  if (!flutuante) return sheet;
+  // A sheet cresce para baixo da área visível; o recorte esconde essa parte
+  // atrás da tab bar e arredonda os cantos de baixo do cartão.
+  return (
+    <View style={[styles.recorte, { bottom: bottomInset }]} pointerEvents="box-none">
+      {sheet}
+    </View>
+  );
 });
 
 const styles = StyleSheet.create({
@@ -65,19 +90,32 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0,
   },
+  backgroundFlutuante: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0,0,0,0.08)',
+  },
+  recorte: {
+    position: 'absolute',
+    top: 0,
+    left: 10,
+    right: 10,
+    overflow: 'hidden',
+    borderBottomLeftRadius: radii.sheet,
+    borderBottomRightRadius: radii.sheet,
+  },
   shadow: {
     boxShadow: shadows.sheet,
     borderTopLeftRadius: radii.sheet,
     borderTopRightRadius: radii.sheet,
   },
   grabber: {
-    width: 36,
+    width: 40,
     height: 5,
     borderRadius: 2.5,
     backgroundColor: colors.grabber,
   },
   handle: {
-    paddingTop: 6,
-    paddingBottom: 8,
+    paddingTop: 8,
+    paddingBottom: 6,
   },
 });

@@ -24,7 +24,7 @@ type Props = {
   children?: ReactNode;
 };
 
-/** Linha de lista agrupada: altura mínima 48, padding 14. */
+/** Linha de lista agrupada: altura mínima 56, padding 16. */
 export function Row({
   title,
   subtitle,
@@ -81,19 +81,19 @@ const styles = StyleSheet.create({
   row: {
     minHeight: spacing.rowMinHeight,
     paddingHorizontal: spacing.rowPadding,
-    paddingVertical: 10,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
   },
   left: {
-    marginRight: 12,
+    marginRight: 14,
   },
   texts: {
     flex: 1,
     justifyContent: 'center',
   },
   subtitle: {
-    marginTop: 1,
+    marginTop: 2,
   },
   value: {
     marginLeft: 8,

@@ -81,10 +81,11 @@ app/                      rotas (expo-router)
   reportar/index.tsx      06 · nova ocorrência (modal)
   reportar/enviada.tsx    07 · ocorrência enviada
 src/
-  theme/tokens.ts         cores, tipografia, raios, sombras
-  components/             componentes do design system (SearchBar, Pill, Sheet, GroupedList, Row, IconTile,
-                          Switch, PrimaryButton, TextButton, StatBlock, map/MapPin, map/UserDot,
-                          map/RiskCircle, map/RouteLine…)
+  theme/tokens.ts         sistema visual "Sinal": cores, tipografia (Overpass), raios, sombras, movimento
+  components/             componentes do design system (TabBar flutuante, AppLogo/Wordmark, Score (nota e
+                          régua de 10 segmentos), Chip de camada, LiveDot, SearchBar, Pill, Sheet,
+                          GroupedList, Row, IconTile, PrimaryButton, StatBlock, map/MapPin (losango),
+                          map/UserDot, map/RiskCircle, map/RouteLine…)
   api/                    client.ts (fetch, token e ProblemDetail), hooks.ts (React Query), types.ts (contrato)
   auth/                   Firebase Auth com persistência em AsyncStorage
   state/                  localização, rota planejada/ativa e alertas
@@ -92,6 +93,19 @@ src/
   mocks/                  dados de exemplo (só com EXPO_PUBLIC_USE_MOCK=true)
   utils/                  format.ts ("há X min", km, min), geo.ts, incidente.ts, ocorrencia.ts
 ```
+
+## Sistema visual "Sinal"
+
+- **Marca:** um trajeto em "S" que sai de um ponto de origem (anel) e chega ao destino (ponto cheio).
+  Componente `AppLogo` (variantes `tile` e `glyph`); ícones do app em `assets/`.
+- **Cores:** as mesmas de sempre, rosa `#E11D48` + cores de sinalização do iOS (vermelho, laranja, verde, azul).
+- **Tipografia:** Overpass, derivada da Highway Gothic das placas de trânsito. Carregada em `app/_layout.tsx`.
+- **Nota de segurança:** número grande (0 a 100) e uma régua de 10 segmentos, como faixas no asfalto.
+  É o elemento principal das telas de rota.
+- **Pinos:** losangos, como as placas de advertência.
+- **Navegação:** tab bar flutuante em cápsula, com "Reportar" no botão rosa central.
+- **Movimento:** a régua da nota se preenche ao aparecer e o envio de ocorrência "carimba" o selo verde.
+  Tudo respeita a opção "Reduzir movimento" do sistema.
 
 ## Comportamentos
 
